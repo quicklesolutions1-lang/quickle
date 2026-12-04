@@ -1,2 +1,4 @@
+export * from "./crm.js";
 export * from "./modules.js";
+export * from "./phone.js";
 export * from "./schemas.js";

@@ -2,19 +2,22 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type Selec
 import { cn } from "../lib/cn";
 
 const control =
-  "w-full rounded-md border border-line-strong bg-paper px-3 text-sm text-ink placeholder:text-subtle " +
+  "rounded-md border border-line-strong bg-paper px-3 text-sm text-ink placeholder:text-subtle " +
   "transition-colors hover:border-muted focus:border-ink focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-ink/10 " +
   "disabled:cursor-not-allowed disabled:bg-hover disabled:text-muted aria-[invalid=true]:border-danger";
 
+/** Full width unless the caller sets a width (cn() doesn't merge classes). */
+const width = (className?: string) => (/(^|\s)w-/.test(className ?? "") ? "" : "w-full");
+
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={cn(control, "h-9", className)} {...rest} />;
+  return <input ref={ref} className={cn(control, width(className), "h-9", className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
   { className, ...rest },
   ref,
 ) {
-  return <textarea ref={ref} className={cn(control, "min-h-20 py-2", className)} {...rest} />;
+  return <textarea ref={ref} className={cn(control, width(className), "min-h-20 py-2", className)} {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
@@ -22,7 +25,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ref,
 ) {
   return (
-    <select ref={ref} className={cn(control, "h-9 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8", "q-select", className)} {...rest}>
+    <select ref={ref} className={cn(control, width(className), "h-9 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8", "q-select", className)} {...rest}>
       {children}
     </select>
   );

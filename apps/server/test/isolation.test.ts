@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activityLogs, organizations, withOrg, type Database } from "@quickle/db";
 import { audit } from "../src/lib/audit.js";
-import { ORIGIN, createUserWithWorkspace, freshDatabase, get, makeApp, post, signIn, signUpOwner } from "./helpers.js";
+import { ORIGIN, client, createUserWithWorkspace, freshDatabase, get, makeApp, post, signIn, signUpOwner } from "./helpers.js";
 
 /** Expect the database to refuse; the reason is on the underlying PostgreSQL error. */
 async function expectDenied(promise: Promise<unknown>, reason: RegExp = /permission denied/) {
@@ -51,7 +51,34 @@ beforeAll(async () => {
     headers: { cookie: cookieB, origin: ORIGIN, "content-type": "application/json" },
   });
   await audit(db, { orgId: orgB, actorUserId: null, action: "test.bravo_only_event" });
+
+  // Workspace B's CRM data.
+  const apiB = client(app, cookieB);
+  bTag = (await apiB.post("/api/tags", { name: "BravoTag" })).id;
+  bList = (await apiB.post("/api/lists", { name: "BravoList", kind: "static" })).id;
+  bField = (await apiB.post("/api/custom-fields", { label: "BravoField", type: "text" })).id;
+  bContact = (await apiB.post("/api/contacts", { firstName: "Bravo", lastName: "Contactzed", phone: "2025550900", email: "zed@bravo.test", tagIds: [bTag], customFields: { [bField]: "bravo-secret-value" } })).id;
+  await apiB.post(`/api/contacts/${bContact}/notes`, { body: "Bravo private note" });
+  bPipeline = (await apiB.post("/api/pipelines", { name: "BravoPipeline" })).id;
+  bStage = (await apiB.get("/api/pipelines"))[0].stages[0].id;
+  bEntry = (await apiB.post("/api/pipeline-entries", { contactId: bContact, stageId: bStage })).id;
+  bTask = (await apiB.post("/api/tasks", { title: "Bravo task", contactId: bContact })).id;
+  // Workspace A has a contact with the same phone number: allowed, because workspaces are separate.
+  const apiA = client(app, cookieA);
+  aTag = (await apiA.post("/api/tags", { name: "AlphaTag" })).id;
+  aContact = (await apiA.post("/api/contacts", { firstName: "Alpha", lastName: "Person", phone: "2025550900" })).id;
 });
+
+let bTag = "";
+let bList = "";
+let bField = "";
+let bContact = "";
+let bPipeline = "";
+let bStage = "";
+let bEntry = "";
+let bTask = "";
+let aTag = "";
+let aContact = "";
 
 afterAll(async () => {
   await app.close();
@@ -91,7 +118,7 @@ describe("through the API", () => {
     const publicRoutes = new Set(["/api/health", "/api/setup-status", "/api/auth/*", "/api/account/recover"]);
     const routes = app.routeList.filter((r) => r.url.startsWith("/api/") && r.method !== "HEAD");
     expect(routes.length).toBeGreaterThan(5);
-    const markersOfB = [orgB, "Workspace B", "Bravo Secret Inc", B.email, "test.bravo_only_event"];
+    const markersOfB = [orgB, "Workspace B", "Bravo Secret Inc", B.email, "test.bravo_only_event", "Contactzed", "BravoTag", "BravoList", "BravoField", "BravoPipeline", "Bravo task", "bravo-secret-value"];
     const markersOfA = [orgA, "Workspace A", "Alpha Secret LLC", A.email];
 
     for (const route of routes) {
@@ -110,6 +137,76 @@ describe("through the API", () => {
       for (const m of markersOfB) expect(asA.body, `${route.url} as A leaks ${m}`).not.toContain(m);
       for (const m of markersOfA) expect(asB.body, `${route.url} as B leaks ${m}`).not.toContain(m);
     }
+  });
+});
+
+describe("contacts and CRM data through the API", () => {
+  const A = () => client(app, cookieA);
+
+  it("search and export never include the other workspace's contacts", async () => {
+    const page = await A().post("/api/contacts/search", { filter: {} });
+    expect(page.contacts.map((c: { id: string }) => c.id)).toEqual([aContact]);
+    expect(JSON.stringify(await A().post("/api/contacts/search", { filter: { search: "bravo" } }))).not.toContain("Contactzed");
+    const csv = await A().send("POST", "/api/contacts/export", { filter: {} });
+    expect(csv.body).not.toContain("Contactzed");
+    expect(csv.body).not.toContain("bravo-secret-value");
+  });
+
+  it("reading, changing or deleting the other workspace's records by id is refused", async () => {
+    for (const [method, url, body] of [
+      ["GET", `/api/contacts/${bContact}`],
+      ["PATCH", `/api/contacts/${bContact}`, { firstName: "Hacked" }],
+      ["DELETE", `/api/contacts/${bContact}`],
+      ["POST", `/api/contacts/${bContact}/restore`, {}],
+      ["GET", `/api/contacts/${bContact}/notes`],
+      ["POST", `/api/contacts/${bContact}/notes`, { body: "x" }],
+      ["GET", `/api/contacts/${bContact}/consent`],
+      ["POST", `/api/contacts/${bContact}/consent`, { status: "opted_out" }],
+      ["GET", `/api/contacts/${bContact}/timeline`],
+      ["PATCH", `/api/tags/${bTag}`, { name: "Hacked" }],
+      ["DELETE", `/api/tags/${bTag}`],
+      ["PATCH", `/api/lists/${bList}`, { name: "Hacked" }],
+      ["DELETE", `/api/lists/${bList}`],
+      ["PATCH", `/api/custom-fields/${bField}`, { label: "Hacked" }],
+      ["DELETE", `/api/custom-fields/${bField}`],
+      ["PATCH", `/api/pipelines/${bPipeline}`, { name: "Hacked" }],
+      ["DELETE", `/api/pipelines/${bPipeline}`],
+      ["PATCH", `/api/stages/${bStage}`, { name: "Hacked" }],
+      ["PATCH", `/api/pipeline-entries/${bEntry}`, { stageId: bStage }],
+      ["DELETE", `/api/pipeline-entries/${bEntry}`],
+      ["PATCH", `/api/tasks/${bTask}`, { title: "Hacked" }],
+      ["DELETE", `/api/tasks/${bTask}`],
+      ["POST", "/api/pipeline-entries", { contactId: aContact, stageId: bStage }],
+      ["POST", "/api/tasks", { title: "x", contactId: bContact }],
+      ["POST", "/api/contacts/merge", { primaryId: aContact, otherIds: [bContact] }],
+      ["POST", "/api/contacts/duplicates/dismiss", { contactIds: [aContact, bContact] }],
+      ["POST", "/api/contacts/search", { filter: { listId: bList } }],
+      ["POST", "/api/contacts/bulk", { selection: { ids: [aContact] }, action: { type: "add_tags", tagIds: [bTag] } }],
+    ] as const) {
+      const res = await A().send(method, url, body);
+      expect(res.statusCode, `${method} ${url}`).toBeGreaterThanOrEqual(400);
+      expect(res.statusCode, `${method} ${url}`).toBeLessThan(500);
+    }
+    const apiB = client(app, cookieB);
+    const still = await apiB.get(`/api/contacts/${bContact}`);
+    expect(still.firstName).toBe("Bravo");
+    expect(still.tags.map((t: { name: string }) => t.name)).toEqual(["BravoTag"]);
+    expect((await apiB.get("/api/tags"))[0].name).toBe("BravoTag");
+    expect((await apiB.get(`/api/contacts/${bContact}/notes`))[0].body).toBe("Bravo private note");
+    expect((await apiB.get("/api/pipelines"))[0].name).toBe("BravoPipeline");
+    expect((await apiB.get("/api/tasks"))[0].title).toBe("Bravo task");
+  });
+
+  it("bulk actions with the other workspace's ids change nothing", async () => {
+    const res = await A().post("/api/contacts/bulk", { selection: { ids: [bContact] }, action: { type: "delete" } });
+    expect(res.affected).toBe(0);
+    const tagged = await A().post("/api/contacts/bulk", { selection: { ids: [bContact] }, action: { type: "add_tags", tagIds: [aTag] } });
+    expect(tagged.affected).toBe(0);
+    expect((await client(app, cookieB).get(`/api/contacts/${bContact}`)).deletedAt).toBeNull();
+  });
+
+  it("filtering by the other workspace's tag finds nothing", async () => {
+    expect((await A().post("/api/contacts/search", { filter: { tagIds: [bTag] } })).total).toBe(0);
   });
 });
 
@@ -164,11 +261,33 @@ describe("in the database itself (row-level security)", () => {
              or exists (select 1 from information_schema.columns col
                         where col.table_schema = 'public' and col.table_name = c.relname and col.column_name = 'org_id'))
     `);
-    expect(rows.length).toBeGreaterThanOrEqual(3);
+    expect(rows.length).toBeGreaterThanOrEqual(17);
     for (const r of rows) {
       expect(r.rls, `${r.table_name} has row-level security on`).toBe(true);
       expect(r.policies, `${r.table_name} has an org_isolation policy`).toBe(1);
     }
+  });
+
+  it("a record can't link to a record in another workspace, even bypassing the app", async () => {
+    // Directly as the database owner (no row-level security): tag workspace A's
+    // label onto workspace B's contact. The (id, org_id) links reject it.
+    await expectDenied(
+      db.execute(sql`insert into contact_tags (org_id, contact_id, tag_id) values (${orgA}, ${bContact}, ${aTag})`),
+      /violates foreign key constraint/,
+    );
+    await expectDenied(
+      db.execute(sql`insert into contact_tags (org_id, contact_id, tag_id) values (${orgB}, ${bContact}, ${aTag})`),
+      /violates foreign key constraint/,
+    );
+    await expectDenied(
+      db.execute(sql`insert into contact_notes (org_id, contact_id, body) values (${orgA}, ${bContact}, 'x')`),
+      /violates foreign key constraint/,
+    );
+  });
+
+  it("the app role can't edit or delete consent history", async () => {
+    await expectDenied(withOrg(db, orgB, (tx) => tx.execute(sql`update consent_records set status = 'opted_in'`)));
+    await expectDenied(withOrg(db, orgB, (tx) => tx.execute(sql`delete from consent_records`)));
   });
 
   it("an invalid workspace id is refused before reaching the database", async () => {

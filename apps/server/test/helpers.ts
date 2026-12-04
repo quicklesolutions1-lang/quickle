@@ -16,7 +16,7 @@ export function testEnv(overrides: Partial<Record<keyof Env, string>> = {}): Env
     APP_URL,
     DATABASE_URL: TEST_DATABASE_URL,
     AUTH_SECRET: "test-secret-test-secret-test-secret-0123456789",
-    LOG_LEVEL: "silent",
+    LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "silent",
     RATE_LIMIT: "off",
     ...overrides,
   });
@@ -121,4 +121,29 @@ export function totp(base32Secret: string, time = Date.now()) {
   const offset = h[h.length - 1]! & 0xf;
   const code = (h.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
   return code.toString().padStart(6, "0");
+}
+
+/** A signed-in test client: call the API like the browser does. */
+export function client(app: App, cookie: string) {
+  const send = async (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) => {
+    const res = await app.inject({
+      method,
+      url,
+      ...(body !== undefined ? { payload: body as object } : {}),
+      headers: { cookie, origin: ORIGIN, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+    });
+    return res;
+  };
+  const ok = async <T = any>(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown): Promise<T> => {
+    const res = await send(method, url, body);
+    if (res.statusCode >= 400) throw new Error(`${method} ${url} → ${res.statusCode}: ${res.body}`);
+    return (res.headers["content-type"]?.toString().includes("json") ? res.json() : res.body) as T;
+  };
+  return {
+    send,
+    get: <T = any>(url: string) => ok<T>("GET", url),
+    post: <T = any>(url: string, body: unknown = {}) => ok<T>("POST", url, body),
+    patch: <T = any>(url: string, body: unknown) => ok<T>("PATCH", url, body),
+    del: <T = any>(url: string, body?: unknown) => ok<T>("DELETE", url, body),
+  };
 }
