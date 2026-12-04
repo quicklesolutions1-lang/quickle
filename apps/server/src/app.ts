@@ -171,7 +171,9 @@ export async function buildApp({ db, env }: { db: Database; env: Env }) {
     async handler(req: FastifyRequest, reply: FastifyReply) {
       const url = new URL(req.url, env.APP_URL);
       const headers = toWebHeaders(req);
-      if (req.ip && !headers.has("x-forwarded-for")) headers.set("x-forwarded-for", req.ip);
+      // Always replace this header with the address Fastify trusts, so a
+      // visitor can't dodge the sign-in rate limit by faking their IP.
+      headers.set("x-forwarded-for", req.ip);
       const response = await auth.handler(
         new Request(url, {
           method: req.method,
