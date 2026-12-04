@@ -85,10 +85,12 @@ export function ImportPage() {
     const rowCount = table.slice(1).filter((r) => r.some((c) => (c ?? "").trim())).length;
     if (!header.some((h) => h.trim()) || rowCount === 0) return setError("That file has no rows under the header. Check it's a CSV with a header row.");
     if (rowCount > IMPORT_MAX_ROWS) return setError(`That file has ${rowCount.toLocaleString()} rows. The limit is ${IMPORT_MAX_ROWS.toLocaleString()} per import; split the file.`);
+    // Custom fields must be loaded before columns are matched to them.
+    const defs = await qc.ensureQueryData({ queryKey: qk.fields, queryFn: crm.fields });
     const used = new Set<string>();
     setMapping(
       header.map((h) => {
-        const t = guess(h, fields, used);
+        const t = guess(h, defs, used);
         if (t !== "skip" && t !== "tags") used.add(t);
         return t;
       }),

@@ -1,0 +1,25 @@
+[Unit]
+Description=Quickle (web API, text sending and webhooks)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=quickle
+Group=quickle
+WorkingDirectory=/opt/quickle/app/apps/server
+EnvironmentFile=/etc/quickle/quickle.env
+ExecStart=/usr/bin/node --import tsx src/main.ts
+Restart=always
+RestartSec=3
+# Keep memory in check on the small server.
+Environment=NODE_OPTIONS=--max-old-space-size=384
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/quickle
+
+[Install]
+WantedBy=multi-user.target

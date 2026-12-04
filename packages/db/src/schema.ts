@@ -160,6 +160,10 @@ export const organizations = pgTable("organizations", {
   businessPhone: text("business_phone"),
   businessEmail: text("business_email"),
   businessAddress: text("business_address"),
+  /** Automatic replies to HELP, STOP and START texts. Empty = Quickle's default wording. */
+  smsHelpReply: text("sms_help_reply"),
+  smsStopReply: text("sms_stop_reply"),
+  smsStartReply: text("sms_start_reply"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -256,6 +260,8 @@ export const contacts = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** When this contact first texted you. Texting first allows conversational replies. */
+    firstInboundAt: timestamp("first_inbound_at", { withTimezone: true }),
   },
   (t) => [
     unique("contacts_id_org_uq").on(t.id, t.orgId),
@@ -500,6 +506,208 @@ export const duplicateDismissals = pgTable(
     sameOrg("duplicate_dismissals_a_fk", [t.contactA, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
     sameOrg("duplicate_dismissals_b_fk", [t.contactB, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
   ],
+);
+
+/* ------------------------------------------------------------------ */
+/* Stage 3: numbers, inbox, messages, templates, suppressions          */
+/* ------------------------------------------------------------------ */
+
+/** Telnyx phone numbers this workspace sends from. */
+export const phoneNumbers = pgTable(
+  "phone_numbers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    /** E.164. A number belongs to one workspace only. */
+    number: text("number").notNull().unique(),
+    label: text("label"),
+    telnyxNumberId: text("telnyx_number_id"),
+    messagingProfileId: text("messaging_profile_id"),
+    status: text("status", { enum: ["active", "inactive"] }).notNull().default("active"),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique("phone_numbers_id_org_uq").on(t.id, t.orgId), index("phone_numbers_org_idx").on(t.orgId)],
+);
+
+/** One thread per contact per number. */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    contactId: uuid("contact_id").notNull(),
+    phoneNumberId: uuid("phone_number_id").notNull(),
+    unreadCount: integer("unread_count").notNull().default(0),
+    starred: boolean("starred").notNull().default(false),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    assignedUserId: uuid("assigned_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    lastMessagePreview: text("last_message_preview"),
+    lastDirection: text("last_direction", { enum: ["inbound", "outbound"] }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("conversations_id_org_uq").on(t.id, t.orgId),
+    unique("conversations_contact_number_uq").on(t.orgId, t.contactId, t.phoneNumberId),
+    index("conversations_org_last_idx").on(t.orgId, t.lastMessageAt.desc()),
+    sameOrg("conversations_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("conversations_number_fk", [t.phoneNumberId, t.orgId], [phoneNumbers.id, phoneNumbers.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const conversationCategories = pgTable(
+  "conversation_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("conversation_categories_id_org_uq").on(t.id, t.orgId), uniqueIndex("conversation_categories_name_uq").on(t.orgId, sql`lower(${t.name})`)],
+);
+
+export const conversationCategoryLinks = pgTable(
+  "conversation_category_links",
+  {
+    orgId: orgId(),
+    conversationId: uuid("conversation_id").notNull(),
+    categoryId: uuid("category_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "conversation_category_links_pk", columns: [t.conversationId, t.categoryId] }),
+    sameOrg("conversation_category_links_conv_fk", [t.conversationId, t.orgId], [conversations.id, conversations.orgId]).onDelete("cascade"),
+    sameOrg("conversation_category_links_cat_fk", [t.categoryId, t.orgId], [conversationCategories.id, conversationCategories.orgId]).onDelete("cascade"),
+  ],
+);
+
+/** Internal notes, kept apart from messages so a note can never be sent. */
+export const conversationNotes = pgTable(
+  "conversation_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    conversationId: uuid("conversation_id").notNull(),
+    body: text("body").notNull(),
+    authorUserId: uuid("author_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("conversation_notes_conv_idx").on(t.orgId, t.conversationId),
+    sameOrg("conversation_notes_conv_fk", [t.conversationId, t.orgId], [conversations.id, conversations.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const messageTemplates = pgTable(
+  "message_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    body: text("body").notNull(),
+    category: text("category"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("message_templates_name_uq").on(t.orgId, sql`lower(${t.name})`)],
+);
+
+export const MESSAGE_STATUSES = ["queued", "sending", "sent", "delivered", "delivery_unconfirmed", "failed", "received", "blocked"] as const;
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    conversationId: uuid("conversation_id").notNull(),
+    contactId: uuid("contact_id").notNull(),
+    phoneNumberId: uuid("phone_number_id").notNull(),
+    direction: text("direction", { enum: ["inbound", "outbound"] }).notNull(),
+    fromNumber: text("from_number").notNull(),
+    toNumber: text("to_number").notNull(),
+    body: text("body").notNull(),
+    segments: integer("segments").notNull().default(1),
+    encoding: text("encoding", { enum: ["gsm7", "ucs2"] }).notNull().default("gsm7"),
+    status: text("status", { enum: MESSAGE_STATUSES }).notNull(),
+    /** Where an outbound message came from. */
+    source: text("source", { enum: ["inbox", "auto_reply", "campaign", "workflow", "inbound"] }).notNull(),
+    telnyxMessageId: text("telnyx_message_id").unique(),
+    idempotencyKey: text("idempotency_key").unique(),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    costAmount: text("cost_amount"),
+    costCurrency: text("cost_currency"),
+    sentByUserId: uuid("sent_by_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("messages_id_org_uq").on(t.id, t.orgId),
+    index("messages_conversation_idx").on(t.orgId, t.conversationId, t.createdAt),
+    index("messages_outbox_idx").on(t.status, t.nextAttemptAt).where(sql`${t.status} = 'queued'`),
+    sameOrg("messages_conversation_fk", [t.conversationId, t.orgId], [conversations.id, conversations.orgId]).onDelete("cascade"),
+    sameOrg("messages_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("messages_number_fk", [t.phoneNumberId, t.orgId], [phoneNumbers.id, phoneNumbers.orgId]).onDelete("cascade"),
+  ],
+);
+
+/** Every status update Telnyx sent for a message. Append-only. */
+export const messageEvents = pgTable(
+  "message_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    messageId: uuid("message_id").notNull(),
+    status: text("status").notNull(),
+    detail: jsonb("detail").notNull().default({}),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("message_events_message_idx").on(t.orgId, t.messageId, t.occurredAt),
+    sameOrg("message_events_message_fk", [t.messageId, t.orgId], [messages.id, messages.orgId]).onDelete("cascade"),
+  ],
+);
+
+/**
+ * Raw copy of every Telnyx webhook, saved before processing. A system table:
+ * the workspace isn't known until the event is read, so the app role has no access.
+ */
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    telnyxEventId: text("telnyx_event_id").notNull().unique(),
+    eventType: text("event_type").notNull(),
+    payload: jsonb("payload").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+  },
+  (t) => [index("webhook_events_pending_idx").on(t.receivedAt).where(sql`${t.processedAt} is null`)],
+);
+
+/** Do-not-text list. Nothing but a STOP confirmation is ever sent to these numbers. */
+export const suppressions = pgTable(
+  "suppressions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    phone: text("phone").notNull(),
+    reason: text("reason", { enum: ["stop", "manual", "carrier"] }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("suppressions_org_phone_uq").on(t.orgId, t.phone)],
 );
 
 export const authSchema = {

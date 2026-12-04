@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { inboxApi } from "../lib/inbox-api";
 import { DropdownMenu } from "radix-ui";
 import { BarChart3, ChevronsUpDown, FileCheck2, Home, LogOut, Menu, MessageSquare, Palette, Phone, Settings, Users, Workflow, X } from "lucide-react";
 import { MODULES, type ModuleKey } from "@quickle/shared";
@@ -22,6 +23,8 @@ const ICONS: Record<ModuleKey, typeof Home> = {
 
 export function AppShell() {
   const { data: me } = useQuery({ ...meQuery, queryFn: api.me });
+  const { data: counts } = useQuery({ queryKey: ["inbox", "counts"], queryFn: inboxApi.counts, refetchInterval: 10_000 });
+  const unread = counts?.unreadConversations ?? 0;
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
@@ -65,7 +68,12 @@ export function AppShell() {
                 )}
               >
                 <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
-                {m.label}
+                <span className="flex-1">{m.label}</span>
+                {m.key === "inbox" && unread > 0 && (
+                  <span aria-label={`${unread} unread`} className={cn("min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold tabular-nums", active ? "bg-paper text-ink" : "bg-ink text-paper")}>
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </Link>
             </li>
           );

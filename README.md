@@ -6,14 +6,14 @@ small server, sends texts through **Telnyx**, and keeps every client's data
 separated from day one.
 
 It is built in stages. Each stage is finished, tested and approved before the
-next one starts. **This repository is at Stage 2: Contacts and CRM.**
+next one starts. **This repository is at Stage 3: Server, Inbox and two-way SMS.**
 
 | Stage | What | Status |
 |---|---|---|
 | 1 | Foundation: design system, app shell, database, secure login | Done |
-| 2 | Contacts and CRM | **Built, awaiting approval** |
-| 3 | Server, domain, Inbox and two-way SMS | Next |
-| 4 | Campaigns and the weekly sending schedule | |
+| 2 | Contacts and CRM | Done |
+| 3 | Server, domain, Inbox and two-way SMS | **Built, going live next** |
+| 4 | Campaigns and the weekly sending schedule | Next |
 | 5 | Workflow engine and visual builder | |
 | 6 | Reports and logs | |
 | 7 | Numbers and 10DLC registration | |
@@ -21,6 +21,33 @@ next one starts. **This repository is at Stage 2: Contacts and CRM.**
 | 9 | Production launch | |
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the full feature checklist.
+
+## What Stage 3 includes
+
+- **Inbox:** every text you send and receive, one conversation per contact,
+  updated every few seconds. Unread counts (also on the sidebar), star,
+  archive, categories, private notes, search.
+- **Two-way texting through Telnyx:** sending is queued and retried if
+  Telnyx is briefly unavailable, never sent twice. Delivery status (sent,
+  delivered, failed with the reason) shows under each message.
+- **Webhooks:** every Telnyx event is checked against Telnyx's signature,
+  saved before it's processed, and ignored if it arrives twice.
+- **STOP / START / HELP:** STOP (and UNSUBSCRIBE, CANCEL, END, QUIT…) opts the
+  person out, records it in their consent history, adds them to the
+  do-not-text list and sends one confirmation. Nothing else is ever sent to
+  them until they text START. HELP always gets an answer. The replies can
+  be customised on the Numbers page.
+- **Templates** with merge fields ({{first_name}}, {{business_name}}…) and a
+  segment counter that warns when emoji make a text cost more.
+- **Numbers:** add your Telnyx numbers (or fetch them from Telnyx), pick the
+  default, turn one off.
+- **Text from a contact's profile.** Someone who texts you first becomes a
+  contact automatically (source "Texted in").
+- **Server setup:** one script sets up the DigitalOcean server with HTTPS,
+  firewall, swap, nightly backups and automatic security updates. See
+  [docs/DEPLOY.md](docs/DEPLOY.md).
+- **Test mode** for development: nothing is sent, and incoming texts can be
+  simulated from the Numbers page.
 
 ## What Stage 2 includes
 

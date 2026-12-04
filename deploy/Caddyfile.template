@@ -1,0 +1,29 @@
+# Quickle web server. Caddy gets and renews the HTTPS certificate by itself.
+{$QUICKLE_DOMAIN} {
+	encode zstd gzip
+
+	# The app's API (and Telnyx webhooks) go to the Node server.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# Everything else is the web app.
+	handle {
+		root * /opt/quickle/app/apps/web/dist
+		try_files {path} /index.html
+		file_server
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		header Strict-Transport-Security "max-age=31536000"
+	}
+
+	log {
+		output file /var/log/caddy/quickle.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

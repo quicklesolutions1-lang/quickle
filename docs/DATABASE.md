@@ -21,7 +21,7 @@ nothing needs rebuilding later. Each stage adds its own tables by migration
 
 ## Tables
 
-Stage column: when the table is created. **1** and **2** exist now.
+Stage column: when the table is created. **1**, **2** and **3** exist now.
 
 | Stage | Area | Table | Purpose and key fields | Uniqueness / main indexes |
 |---|---|---|---|---|
@@ -62,8 +62,10 @@ Stage column: when the table is created. **1** and **2** exist now.
 | 7 | Telnyx | messaging_registrations | 10DLC record: business details, use case, opt-in description, Telnyx IDs, status. Tax ID encrypted | (org_id, status) |
 | later | Compliance | opt_in_forms | Hosted consent form (deferred, D6) | unique slug |
 
-The job queue (pg-boss, Stage 3) creates its own tables in a separate
-`pgboss` schema.
+Texts are sent from an outbox: a `messages` row with status `queued` is
+picked up by the background sender (`FOR UPDATE SKIP LOCKED`), so no extra
+job-queue software is needed. Later stages schedule work the same way
+(`campaign_recipients`, `workflow_runs.wake_at`).
 
 ## Database roles
 
@@ -80,3 +82,19 @@ The job queue (pg-boss, Stage 3) creates its own tables in a separate
 - `consent_records` and `activity_logs` are insert-only for `quickle_app`:
   history can be added to but never changed.
 - Contact timeline events are `activity_logs` rows with `entity_type = 'contact'`.
+
+## Stage 3 notes
+
+- `phone_numbers.number` is unique across all workspaces: one number, one workspace.
+- `webhook_events` has no `org_id` and no grants to `quickle_app`: raw
+  webhooks are read only by the system, which then files each one into the
+  right workspace (found from the number that was texted, or the message id).
+- `messages.idempotency_key` is sent to Telnyx, so a retried send can never
+  go out twice. `messages.telnyx_message_id` is unique, so a repeated
+  inbound webhook can't create a second message.
+- `message_events` is insert-only for the app.
+- `suppressions` is kept in step with consent: opting out (STOP, carrier
+  opt-out error or by hand) adds the number; opting in removes it.
+- `contacts.first_inbound_at` records when someone first texted you.
+- `organizations.sms_help_reply / sms_stop_reply / sms_start_reply` hold
+  custom automatic replies (empty = default wording).

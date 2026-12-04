@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowLeft, MessageSquare, MoreHorizontal, Pencil, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { inboxApi } from "../../lib/inbox-api";
+import { SegmentCounter } from "../inbox/SegmentCounter";
 import {
   CONSENT_METHOD_LABELS,
   CONTACT_EVENT_LABELS,
@@ -124,6 +126,7 @@ export function ContactProfilePage() {
         </div>
         {!c.deletedAt && (
           <div className="flex gap-2">
+            {c.phone && <TextButton contact={c} />}
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil size={14} /> Edit
             </Button>
@@ -736,5 +739,75 @@ function ContactTasks({ contact }: { contact: ContactDetail }) {
       <TaskList view={view} contactId={contact.id} showContact={false} />
       <TaskFormDialog open={creating} onOpenChange={setCreating} contact={{ id: contact.id, name: contactDisplayName(contact) }} />
     </div>
+  );
+}
+
+/** Open this contact's conversation, or write them a first text. */
+function TextButton({ contact }: { contact: ContactDetail }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const optedOut = contact.consentStatus === "opted_out";
+  return (
+    <>
+      <Button
+        disabled={optedOut}
+        title={optedOut ? "This contact opted out of texts" : undefined}
+        onClick={async () => {
+          try {
+            const existing = await inboxApi.contactConversations(contact.id);
+            if (existing[0]) await navigate({ to: "/inbox", search: { c: existing[0].id } });
+            else setOpen(true);
+          } catch (err) {
+            toast.error(err);
+          }
+        }}
+      >
+        <MessageSquare size={14} /> Text
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Text ${contactDisplayName(contact)}`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              loading={busy}
+              disabled={!text.trim()}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const { conversationId } = await inboxApi.start(contact.id, text.trim());
+                  await qc.invalidateQueries({ queryKey: ["inbox"] });
+                  await navigate({ to: "/inbox", search: { c: conversationId } });
+                } catch (err) {
+                  toast.error(err);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Send size={14} /> Send
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          {contact.consentStatus === "none" && (
+            <Alert tone="info">One-to-one texts are fine. Bulk campaigns will still skip this contact until they opt in or text you first.</Alert>
+          )}
+          <Textarea aria-label="Message" autoFocus rows={4} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="text-right">
+            <SegmentCounter text={text} />
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }
