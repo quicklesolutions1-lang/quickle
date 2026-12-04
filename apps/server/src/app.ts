@@ -9,6 +9,11 @@ import type { Env } from "./env.js";
 import { UserError } from "./lib/errors.js";
 import { getMemberships, type Membership } from "./lib/membership.js";
 import { accountRoutes } from "./routes/account.js";
+import { contactRoutes } from "./routes/contacts.js";
+import { dataRoutes } from "./routes/data.js";
+import { organizeRoutes } from "./routes/organize.js";
+import { pipelineRoutes } from "./routes/pipelines.js";
+import { taskRoutes } from "./routes/tasks.js";
 import { workspaceRoutes } from "./routes/workspace.js";
 
 export interface AppContext {
@@ -195,6 +200,11 @@ export async function buildApp({ db, env }: { db: Database; env: Env }) {
 
   await app.register(accountRoutes);
   await app.register(workspaceRoutes);
+  await app.register(contactRoutes);
+  await app.register(organizeRoutes);
+  await app.register(dataRoutes);
+  await app.register(pipelineRoutes);
+  await app.register(taskRoutes);
 
   return app;
 }

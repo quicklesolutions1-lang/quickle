@@ -16,15 +16,19 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  foreignKey,
   index,
   inet,
   integer,
   jsonb,
   pgTable,
   text,
+  primaryKey,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -201,7 +205,301 @@ export const activityLogs = pgTable(
     ipAddress: inet("ip_address"),
     createdAt: createdAt(),
   },
-  (t) => [index("activity_logs_org_created_idx").on(t.orgId, t.createdAt.desc())],
+  (t) => [
+    index("activity_logs_org_created_idx").on(t.orgId, t.createdAt.desc()),
+    index("activity_logs_entity_idx").on(t.orgId, t.entityType, t.entityId, t.createdAt.desc()),
+  ],
+);
+
+/* ------------------------------------------------------------------ */
+/* CRM (Stage 2)                                                      */
+/*                                                                    */
+/* Links between records use (id, org_id) pairs, so the database      */
+/* itself rejects a record in one workspace pointing at another's.    */
+/* ------------------------------------------------------------------ */
+
+const orgId = () =>
+  uuid("org_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+
+/** A same-workspace link: (column, org_id) must match (id, org_id) in the target table. */
+function sameOrg(name: string, columns: [AnyPgColumn, AnyPgColumn], target: [AnyPgColumn, AnyPgColumn]) {
+  return foreignKey({ name, columns, foreignColumns: target });
+}
+
+export const CONSENT_STATUSES = ["none", "opted_in", "opted_out"] as const;
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    businessName: text("business_name"),
+    /** E.164, e.g. +15550100199. */
+    phone: text("phone"),
+    /** Always stored lower-case. */
+    email: text("email"),
+    website: text("website"),
+    address: text("address"),
+    city: text("city"),
+    state: text("state"),
+    postalCode: text("postal_code"),
+    timeZone: text("time_zone"),
+    source: text("source"),
+    assignedUserId: uuid("assigned_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    /** Cached from consent_records; the history there is the source of truth. */
+    consentStatus: text("consent_status", { enum: CONSENT_STATUSES }).notNull().default("none"),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("contacts_id_org_uq").on(t.id, t.orgId),
+    uniqueIndex("contacts_org_phone_uq").on(t.orgId, t.phone).where(sql`${t.phone} is not null and ${t.deletedAt} is null`),
+    index("contacts_org_email_idx").on(t.orgId, t.email),
+    index("contacts_org_last_activity_idx").on(t.orgId, t.lastActivityAt.desc()),
+    index("contacts_org_created_idx").on(t.orgId, t.createdAt.desc()),
+  ],
+);
+
+export const contactNotes = pgTable(
+  "contact_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    contactId: uuid("contact_id").notNull(),
+    body: text("body").notNull(),
+    authorUserId: uuid("author_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("contact_notes_contact_idx").on(t.orgId, t.contactId, t.createdAt.desc()),
+    sameOrg("contact_notes_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const CUSTOM_FIELD_TYPES = ["text", "number", "date", "dropdown", "checkbox"] as const;
+
+export const customFieldDefinitions = pgTable(
+  "custom_field_definitions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    type: text("type", { enum: CUSTOM_FIELD_TYPES }).notNull(),
+    /** Choices for dropdown fields. */
+    options: jsonb("options").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique("custom_field_definitions_id_org_uq").on(t.id, t.orgId), uniqueIndex("custom_field_definitions_org_key_uq").on(t.orgId, t.key)],
+);
+
+export const customFieldValues = pgTable(
+  "custom_field_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    contactId: uuid("contact_id").notNull(),
+    fieldId: uuid("field_id").notNull(),
+    /** Text, number, ISO date (YYYY-MM-DD) or boolean, checked against the field type. */
+    value: jsonb("value").$type<string | number | boolean>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("custom_field_values_contact_field_uq").on(t.contactId, t.fieldId),
+    index("custom_field_values_org_field_idx").on(t.orgId, t.fieldId),
+    sameOrg("custom_field_values_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("custom_field_values_field_fk", [t.fieldId, t.orgId], [customFieldDefinitions.id, customFieldDefinitions.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique("tags_id_org_uq").on(t.id, t.orgId), uniqueIndex("tags_org_name_uq").on(t.orgId, sql`lower(${t.name})`)],
+);
+
+export const contactTags = pgTable(
+  "contact_tags",
+  {
+    orgId: orgId(),
+    contactId: uuid("contact_id").notNull(),
+    tagId: uuid("tag_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "contact_tags_pk", columns: [t.contactId, t.tagId] }),
+    index("contact_tags_tag_idx").on(t.orgId, t.tagId),
+    sameOrg("contact_tags_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("contact_tags_tag_fk", [t.tagId, t.orgId], [tags.id, tags.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const lists = pgTable(
+  "lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["static", "smart"] }).notNull(),
+    /** For smart lists: the saved contact filter. */
+    filter: jsonb("filter").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique("lists_id_org_uq").on(t.id, t.orgId), uniqueIndex("lists_org_name_uq").on(t.orgId, sql`lower(${t.name})`)],
+);
+
+export const listMembers = pgTable(
+  "list_members",
+  {
+    orgId: orgId(),
+    listId: uuid("list_id").notNull(),
+    contactId: uuid("contact_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "list_members_pk", columns: [t.listId, t.contactId] }),
+    index("list_members_contact_idx").on(t.orgId, t.contactId),
+    sameOrg("list_members_list_fk", [t.listId, t.orgId], [lists.id, lists.orgId]).onDelete("cascade"),
+    sameOrg("list_members_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const pipelines = pgTable(
+  "pipelines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique("pipelines_id_org_uq").on(t.id, t.orgId)],
+);
+
+export const pipelineStages = pgTable(
+  "pipeline_stages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    pipelineId: uuid("pipeline_id").notNull(),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("pipeline_stages_id_org_uq").on(t.id, t.orgId),
+    unique("pipeline_stages_id_pipeline_uq").on(t.id, t.pipelineId),
+    index("pipeline_stages_pipeline_idx").on(t.pipelineId, t.position),
+    sameOrg("pipeline_stages_pipeline_fk", [t.pipelineId, t.orgId], [pipelines.id, pipelines.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const contactPipelineEntries = pgTable(
+  "contact_pipeline_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    contactId: uuid("contact_id").notNull(),
+    pipelineId: uuid("pipeline_id").notNull(),
+    stageId: uuid("stage_id").notNull(),
+    /** Order of the card inside its stage column. */
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("contact_pipeline_entries_contact_pipeline_uq").on(t.contactId, t.pipelineId),
+    index("contact_pipeline_entries_stage_idx").on(t.stageId, t.position),
+    sameOrg("contact_pipeline_entries_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("contact_pipeline_entries_pipeline_fk", [t.pipelineId, t.orgId], [pipelines.id, pipelines.orgId]).onDelete("cascade"),
+    // The stage must belong to the same pipeline.
+    foreignKey({ name: "contact_pipeline_entries_stage_fk", columns: [t.stageId, t.pipelineId], foreignColumns: [pipelineStages.id, pipelineStages.pipelineId] }),
+  ],
+);
+
+export const TASK_PRIORITIES = ["low", "normal", "high"] as const;
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    contactId: uuid("contact_id"),
+    title: text("title").notNull(),
+    description: text("description"),
+    assigneeId: uuid("assignee_id").references(() => authUsers.id, { onDelete: "set null" }),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    priority: text("priority", { enum: TASK_PRIORITIES }).notNull().default("normal"),
+    status: text("status", { enum: ["open", "done"] }).notNull().default("open"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("tasks_org_assignee_status_due_idx").on(t.orgId, t.assigneeId, t.status, t.dueAt),
+    index("tasks_contact_idx").on(t.orgId, t.contactId),
+    sameOrg("tasks_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const CONSENT_METHODS = ["web_form", "text_keyword", "texted_first", "verbal", "written", "other", "stop_keyword", "manual_opt_out"] as const;
+
+/** Append-only consent history. contacts.consent_status caches the latest entry. */
+export const consentRecords = pgTable(
+  "consent_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    contactId: uuid("contact_id").notNull(),
+    status: text("status", { enum: ["opted_in", "opted_out"] }).notNull(),
+    method: text("method", { enum: CONSENT_METHODS }).notNull(),
+    source: text("source"),
+    /** The consent wording the person agreed to, if any. */
+    wording: text("wording"),
+    /** Where the proof is: a form URL, a note, a file name. */
+    evidence: text("evidence"),
+    recordedByUserId: uuid("recorded_by_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("consent_records_contact_idx").on(t.orgId, t.contactId, t.recordedAt.desc()),
+    sameOrg("consent_records_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+  ],
+);
+
+/** Pairs you marked "not duplicates", so the review screen stops suggesting them. */
+export const duplicateDismissals = pgTable(
+  "duplicate_dismissals",
+  {
+    orgId: orgId(),
+    contactA: uuid("contact_a").notNull(),
+    contactB: uuid("contact_b").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "duplicate_dismissals_pk", columns: [t.contactA, t.contactB] }),
+    sameOrg("duplicate_dismissals_a_fk", [t.contactA, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("duplicate_dismissals_b_fk", [t.contactB, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+  ],
 );
 
 export const authSchema = {
