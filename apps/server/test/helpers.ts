@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { authAccounts, authUsers, createDb, organizationMembers, organizations, runMigrations, type Database } from "@quickle/db";
 import { buildApp } from "../src/app.js";
 import { loadEnv, type Env } from "../src/env.js";
+import type { SmsProvider } from "../src/sms/provider.js";
 
 export const APP_URL = "http://localhost:5173";
 export const ORIGIN = APP_URL;
@@ -18,6 +19,7 @@ export function testEnv(overrides: Partial<Record<keyof Env, string>> = {}): Env
     AUTH_SECRET: "test-secret-test-secret-test-secret-0123456789",
     LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "silent",
     RATE_LIMIT: "off",
+    WORKER: "off",
     ...overrides,
   });
 }
@@ -32,8 +34,8 @@ export async function freshDatabase() {
   return { db, pool };
 }
 
-export async function makeApp(db: Database, overrides: Partial<Record<keyof Env, string>> = {}) {
-  const app = await buildApp({ db, env: testEnv(overrides) });
+export async function makeApp(db: Database, overrides: Partial<Record<keyof Env, string>> = {}, provider?: SmsProvider) {
+  const app = await buildApp({ db, env: testEnv(overrides), provider });
   await app.ready();
   return app;
 }
@@ -125,7 +127,7 @@ export function totp(base32Secret: string, time = Date.now()) {
 
 /** A signed-in test client: call the API like the browser does. */
 export function client(app: App, cookie: string) {
-  const send = async (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) => {
+  const send = async (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown) => {
     const res = await app.inject({
       method,
       url,
@@ -134,7 +136,7 @@ export function client(app: App, cookie: string) {
     });
     return res;
   };
-  const ok = async <T = any>(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown): Promise<T> => {
+  const ok = async <T = any>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown): Promise<T> => {
     const res = await send(method, url, body);
     if (res.statusCode >= 400) throw new Error(`${method} ${url} → ${res.statusCode}: ${res.body}`);
     return (res.headers["content-type"]?.toString().includes("json") ? res.json() : res.body) as T;
@@ -144,6 +146,7 @@ export function client(app: App, cookie: string) {
     get: <T = any>(url: string) => ok<T>("GET", url),
     post: <T = any>(url: string, body: unknown = {}) => ok<T>("POST", url, body),
     patch: <T = any>(url: string, body: unknown) => ok<T>("PATCH", url, body),
+    put: <T = any>(url: string, body: unknown) => ok<T>("PUT", url, body),
     del: <T = any>(url: string, body?: unknown) => ok<T>("DELETE", url, body),
   };
 }

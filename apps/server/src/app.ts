@@ -15,6 +15,10 @@ import { organizeRoutes } from "./routes/organize.js";
 import { pipelineRoutes } from "./routes/pipelines.js";
 import { taskRoutes } from "./routes/tasks.js";
 import { workspaceRoutes } from "./routes/workspace.js";
+import { inboxRoutes } from "./routes/inbox.js";
+import { messagingRoutes } from "./routes/messaging.js";
+import { createProvider, type SmsProvider } from "./sms/provider.js";
+import { createMessaging, type Messaging } from "./sms/worker.js";
 
 export interface AppContext {
   db: Database;
@@ -35,6 +39,8 @@ declare module "fastify" {
     /** Every route, so tests can check each endpoint. */
     routeList: { method: string; url: string }[];
     requireSession: (req: FastifyRequest) => Promise<RequestSession>;
+    /** Text sending and webhook processing. */
+    messaging: Messaging;
   }
 }
 
@@ -50,7 +56,7 @@ function toWebHeaders(req: FastifyRequest): Headers {
   return headers;
 }
 
-export async function buildApp({ db, env }: { db: Database; env: Env }) {
+export async function buildApp({ db, env, provider }: { db: Database; env: Env; provider?: SmsProvider }) {
   const auth = createAuth(db, env);
   const appOrigin = new URL(env.APP_URL).origin;
 
@@ -82,6 +88,9 @@ export async function buildApp({ db, env }: { db: Database; env: Env }) {
   });
 
   app.decorate("ctx", { db, env, auth });
+  const messaging = createMessaging(db, env, provider ?? createProvider(env), app.log);
+  app.decorate("messaging", messaging);
+  app.addHook("onClose", async () => messaging.stop());
   const routeList: { method: string; url: string }[] = [];
   app.decorate("routeList", routeList);
   app.addHook("onRoute", (route) => {
@@ -119,6 +128,8 @@ export async function buildApp({ db, env }: { db: Database; env: Env }) {
   app.addHook("onRequest", async (req, reply) => {
     if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return;
     if (!req.url.startsWith("/api/")) return;
+    // Telnyx webhooks come from Telnyx, not a browser; they're checked by signature instead.
+    if (req.url.startsWith("/api/webhooks/")) return;
     const origin = req.headers.origin;
     if (origin !== appOrigin) {
       return reply.code(403).send({ error: "This request was blocked for your security. Reload the page and try again." });
@@ -205,6 +216,8 @@ export async function buildApp({ db, env }: { db: Database; env: Env }) {
   await app.register(dataRoutes);
   await app.register(pipelineRoutes);
   await app.register(taskRoutes);
+  await app.register(inboxRoutes);
+  await app.register(messagingRoutes);
 
   return app;
 }

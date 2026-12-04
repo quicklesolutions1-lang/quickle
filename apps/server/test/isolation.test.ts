@@ -115,7 +115,7 @@ describe("through the API", () => {
   });
 
   it("every endpoint, checked one by one, never returns the other workspace's data", async () => {
-    const publicRoutes = new Set(["/api/health", "/api/setup-status", "/api/auth/*", "/api/account/recover"]);
+    const publicRoutes = new Set(["/api/health", "/api/setup-status", "/api/auth/*", "/api/account/recover", "/api/webhooks/telnyx"]);
     const routes = app.routeList.filter((r) => r.url.startsWith("/api/") && r.method !== "HEAD");
     expect(routes.length).toBeGreaterThan(5);
     const markersOfB = [orgB, "Workspace B", "Bravo Secret Inc", B.email, "test.bravo_only_event", "Contactzed", "BravoTag", "BravoList", "BravoField", "BravoPipeline", "Bravo task", "bravo-secret-value"];

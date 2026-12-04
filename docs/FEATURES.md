@@ -35,12 +35,15 @@ only (decision D12); anything else needs approval first.
 - [x] 10,000-row import tested (with an error report), plus browser tests for every screen
 
 ## Stage 3: Server, Inbox and two-way SMS
-- [ ] DigitalOcean server, domain, HTTPS, backups (after approval)
-- [ ] Telnyx sending, receiving, delivery status; signed webhooks with duplicate guard
-- [ ] Live inbox: filters, unread counts, categories, star, archive, notes
-- [ ] Message templates with merge fields; segment counter
-- [ ] STOP / START / HELP handling, suppression list, consent records
-- [ ] Basic number assignment
+- [x] Server setup script: HTTPS (Caddy), firewall, nightly backups, auto security updates ([DEPLOY.md](DEPLOY.md))
+- [ ] Live on DigitalOcean with your domain (needs your accounts)
+- [x] Telnyx sending, receiving, delivery status; signed webhooks with duplicate guard
+- [x] Live inbox: filters, unread counts, categories, star, archive, notes
+- [x] Message templates with merge fields; segment counter
+- [x] STOP / START / HELP handling, suppression list, consent records
+- [x] Basic number assignment
+- [x] Text a contact from their profile
+- [x] Test mode: nothing is sent; incoming texts can be simulated
 
 ## Stage 4: Campaigns
 - [ ] Audience from lists, tags or filters; eligibility report (consent-gated)

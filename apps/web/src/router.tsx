@@ -21,6 +21,8 @@ import { ListsPage } from "./pages/contacts/ListsPage";
 import { FieldsPage } from "./pages/contacts/FieldsPage";
 import { ImportPage } from "./pages/contacts/ImportPage";
 import { DuplicatesPage } from "./pages/contacts/DuplicatesPage";
+import { InboxPage } from "./pages/inbox/InboxPage";
+import { NumbersPage } from "./pages/inbox/NumbersPage";
 import { ErrorState } from "./ui";
 
 const rootRoute = createRootRoute({
@@ -90,7 +92,7 @@ const appLayout = createRoute({
 
 const homeRoute = createRoute({ getParentRoute: () => appLayout, path: "/", component: HomePage });
 
-const moduleRoutes = MODULES.filter((m) => m.key !== "home" && m.key !== "account" && m.key !== "contacts").map((m) =>
+const moduleRoutes = MODULES.filter((m) => m.key !== "home" && m.key !== "account" && m.key !== "contacts" && m.key !== "inbox" && m.key !== "numbers").map((m) =>
   createRoute({ getParentRoute: () => appLayout, path: m.path, component: () => <ModulePage moduleKey={m.key} /> }),
 );
 
@@ -126,11 +128,19 @@ const contactsRoutes = [
 ] as const;
 const contactProfile = createRoute({ getParentRoute: () => contactsLayout, path: "/$contactId", component: ContactProfilePage });
 
+const inboxRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: "/inbox",
+  validateSearch: (search: Record<string, unknown>): { c?: string } => (typeof search.c === "string" ? { c: search.c } : {}),
+  component: InboxPage,
+});
+const numbersRoute = createRoute({ getParentRoute: () => appLayout, path: "/numbers", component: NumbersPage });
+
 const designRoute = createRoute({ getParentRoute: () => appLayout, path: "/design-system", component: DesignSystemPage });
 
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([loginRoute, twoStepRoute, setupRoute, forgotRoute]),
-  appLayout.addChildren([homeRoute, ...moduleRoutes, contactsLayout.addChildren([...contactsRoutes, contactProfile]), accountRoute, designRoute]),
+  appLayout.addChildren([homeRoute, ...moduleRoutes, contactsLayout.addChildren([...contactsRoutes, contactProfile]), inboxRoute, numbersRoute, accountRoute, designRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

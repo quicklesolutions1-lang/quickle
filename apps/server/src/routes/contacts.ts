@@ -23,6 +23,7 @@ import {
   contacts,
   listMembers,
   pipelineStages,
+  suppressions,
   type OrgTx,
 } from "@quickle/db";
 import { auditTx } from "../lib/audit.js";
@@ -54,7 +55,7 @@ function phoneTaken(err: unknown) {
 export async function recordConsent(
   tx: OrgTx,
   orgId: string,
-  userId: string,
+  userId: string | null,
   contactIds: string[],
   entry: { status: "opted_in" | "opted_out"; method: (typeof consentRecords.$inferInsert)["method"]; source?: string | null; wording?: string | null; evidence?: string | null },
 ) {
@@ -73,6 +74,18 @@ export async function recordConsent(
       })),
     );
     await tx.update(contacts).set({ consentStatus: entry.status }).where(inArray(contacts.id, chunk));
+    // Keep the do-not-text list in step: opting out adds the number, opting in removes it.
+    const phones = (await tx.select({ phone: contacts.phone }).from(contacts).where(inArray(contacts.id, chunk))).map((r) => r.phone).filter((p): p is string => !!p);
+    if (phones.length) {
+      if (entry.status === "opted_out") {
+        await tx
+          .insert(suppressions)
+          .values(phones.map((phone) => ({ orgId, phone, reason: entry.method === "stop_keyword" ? ("stop" as const) : ("manual" as const) })))
+          .onConflictDoNothing();
+      } else {
+        await tx.delete(suppressions).where(inArray(suppressions.phone, phones));
+      }
+    }
   }
   await logContactEvents(tx, orgId, userId, contactIds, `contact.consent_${entry.status}`, { method: entry.method });
 }

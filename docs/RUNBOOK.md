@@ -1,7 +1,7 @@
 # Quickle runbook
 
-Plain-English steps for looking after Quickle. Server setup and deploys are
-added in Stage 3.
+Plain-English steps for looking after Quickle. Setting up the server for the
+first time is in [DEPLOY.md](DEPLOY.md).
 
 ## I forgot my password
 
@@ -43,3 +43,54 @@ it adds no new way in.
 The code (for example `reference 1a2b3c4d`) matches a line in the server log
 with the full details. Share it with whoever is helping you; it contains no
 private data.
+
+## Update to the newest version
+
+On the server (DigitalOcean → droplet → Console):
+
+```bash
+/opt/quickle/app/deploy/update.sh
+```
+
+## Is it running? What went wrong?
+
+```bash
+systemctl status quickle          # running or not
+journalctl -u quickle -n 100      # the last 100 log lines
+journalctl -u quickle -f          # follow the log live (Ctrl+C to stop)
+systemctl restart quickle         # restart it
+```
+
+## Texts aren't arriving in the Inbox
+
+1. **Numbers** page: the Telnyx connection should show three green ticks.
+2. In Telnyx, the messaging profile's webhook URL must be exactly the one
+   shown on the Numbers page, and the number must be on that profile.
+3. Check the log for `Bad signature` (wrong `TELNYX_PUBLIC_KEY`) or
+   `isn't a number in Quickle` (add the number on the Numbers page).
+Every webhook is saved before it's processed, so nothing is lost while you
+fix it: once fixed, waiting ones are retried automatically.
+
+## Texts show "Failed"
+
+The reason is shown under the message. Common ones: the person opted out
+(Quickle blocks them for good until they text START), an invalid number,
+or carrier filtering before 10DLC registration is approved.
+
+## Restore a backup
+
+Nightly backups are in `/var/backups/quickle` (14 days). To restore one
+(this replaces everything with the backup's contents):
+
+```bash
+systemctl stop quickle
+sudo -u postgres pg_restore --clean --if-exists --dbname=quickle /var/backups/quickle/quickle_YYYY-MM-DD_0315.dump
+systemctl start quickle
+```
+
+## Change a setting (Telnyx keys, web address)
+
+```bash
+nano /etc/quickle/quickle.env
+systemctl restart quickle
+```

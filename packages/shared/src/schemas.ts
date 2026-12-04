@@ -137,4 +137,11 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   "pipeline.created": "Pipeline created",
   "pipeline.updated": "Pipeline updated",
   "pipeline.deleted": "Pipeline deleted",
+  "template.created": "Message template created",
+  "template.deleted": "Message template deleted",
+  "number.added": "Phone number added",
+  "number.updated": "Phone number changed",
+  "number.removed": "Phone number removed",
+  "inbox.category_created": "Inbox category created",
+  "messaging.keyword_replies_updated": "Automatic STOP/HELP/START replies changed",
 };
