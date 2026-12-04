@@ -12,6 +12,15 @@ import { ModulePage } from "./pages/ModulePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SetupPage } from "./pages/SetupPage";
 import { TwoStepPage } from "./pages/TwoStepPage";
+import { ContactsLayout } from "./pages/contacts/ContactsLayout";
+import { ContactsListPage } from "./pages/contacts/ContactsListPage";
+import { ContactProfilePage } from "./pages/contacts/ContactProfilePage";
+import { PipelinesPage } from "./pages/contacts/PipelinesPage";
+import { TasksPage } from "./pages/contacts/TasksPage";
+import { ListsPage } from "./pages/contacts/ListsPage";
+import { FieldsPage } from "./pages/contacts/FieldsPage";
+import { ImportPage } from "./pages/contacts/ImportPage";
+import { DuplicatesPage } from "./pages/contacts/DuplicatesPage";
 import { ErrorState } from "./ui";
 
 const rootRoute = createRootRoute({
@@ -81,7 +90,7 @@ const appLayout = createRoute({
 
 const homeRoute = createRoute({ getParentRoute: () => appLayout, path: "/", component: HomePage });
 
-const moduleRoutes = MODULES.filter((m) => m.key !== "home" && m.key !== "account").map((m) =>
+const moduleRoutes = MODULES.filter((m) => m.key !== "home" && m.key !== "account" && m.key !== "contacts").map((m) =>
   createRoute({ getParentRoute: () => appLayout, path: m.path, component: () => <ModulePage moduleKey={m.key} /> }),
 );
 
@@ -95,11 +104,33 @@ const accountRoute = createRoute({
   component: AccountPage,
 });
 
+const contactsLayout = createRoute({ getParentRoute: () => appLayout, path: "/contacts", component: ContactsLayout });
+const contactsIndex = createRoute({
+  getParentRoute: () => contactsLayout,
+  path: "/",
+  validateSearch: (search: Record<string, unknown>): { listId?: string; tagId?: string; deleted?: boolean } => ({
+    ...(typeof search.listId === "string" ? { listId: search.listId } : {}),
+    ...(typeof search.tagId === "string" ? { tagId: search.tagId } : {}),
+    ...(search.deleted === true || search.deleted === "true" ? { deleted: true } : {}),
+  }),
+  component: ContactsListPage,
+});
+const contactsRoutes = [
+  contactsIndex,
+  createRoute({ getParentRoute: () => contactsLayout, path: "/pipelines", component: PipelinesPage }),
+  createRoute({ getParentRoute: () => contactsLayout, path: "/tasks", component: TasksPage }),
+  createRoute({ getParentRoute: () => contactsLayout, path: "/lists", component: ListsPage }),
+  createRoute({ getParentRoute: () => contactsLayout, path: "/fields", component: FieldsPage }),
+  createRoute({ getParentRoute: () => contactsLayout, path: "/import", component: ImportPage }),
+  createRoute({ getParentRoute: () => contactsLayout, path: "/duplicates", component: DuplicatesPage }),
+] as const;
+const contactProfile = createRoute({ getParentRoute: () => contactsLayout, path: "/$contactId", component: ContactProfilePage });
+
 const designRoute = createRoute({ getParentRoute: () => appLayout, path: "/design-system", component: DesignSystemPage });
 
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([loginRoute, twoStepRoute, setupRoute, forgotRoute]),
-  appLayout.addChildren([homeRoute, ...moduleRoutes, accountRoute, designRoute]),
+  appLayout.addChildren([homeRoute, ...moduleRoutes, contactsLayout.addChildren([...contactsRoutes, contactProfile]), accountRoute, designRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

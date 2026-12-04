@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle } from "lucide-react";
-import { MODULES } from "@quickle/shared";
+import { CURRENT_STAGE, MODULES } from "@quickle/shared";
 import { api } from "../lib/api";
 import { meQuery } from "../lib/query";
 import { Badge, Card, CardBody, CardHeader, LoadingState, PageHeader } from "../ui";
@@ -50,7 +50,7 @@ export function HomePage() {
                     <p className="font-medium">{m.label}</p>
                     <p className="truncate text-xs text-muted">{m.summary}</p>
                   </div>
-                  {m.stage === 1 ? <Badge tone="success">Ready</Badge> : <Badge>Stage {m.stage}</Badge>}
+                  {m.stage <= CURRENT_STAGE ? <Badge tone="success">Ready</Badge> : <Badge>Stage {m.stage}</Badge>}
                 </li>
               ))}
           </ul>

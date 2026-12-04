@@ -6,13 +6,13 @@ small server, sends texts through **Telnyx**, and keeps every client's data
 separated from day one.
 
 It is built in stages. Each stage is finished, tested and approved before the
-next one starts. **This repository is at Stage 1: Foundation.**
+next one starts. **This repository is at Stage 2: Contacts and CRM.**
 
 | Stage | What | Status |
 |---|---|---|
-| 1 | Foundation: design system, app shell, database, secure login | **Built, awaiting approval** |
-| 2 | Contacts and CRM | Next |
-| 3 | Server, domain, Inbox and two-way SMS | |
+| 1 | Foundation: design system, app shell, database, secure login | Done |
+| 2 | Contacts and CRM | **Built, awaiting approval** |
+| 3 | Server, domain, Inbox and two-way SMS | Next |
 | 4 | Campaigns and the weekly sending schedule | |
 | 5 | Workflow engine and visual builder | |
 | 6 | Reports and logs | |
@@ -21,6 +21,37 @@ next one starts. **This repository is at Stage 1: Foundation.**
 | 9 | Production launch | |
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the full feature checklist.
+
+## What Stage 2 includes
+
+Everything lives under **Contacts**, with tabs for each part:
+
+- **Contacts list:** search (name, business, phone, email), filters (tags,
+  lists, consent, phone/email present, assigned, source, pipeline stage, date
+  added, custom fields), sorting, 50 per page. Select contacts, or every
+  contact matching the filters, and tag, add to a list, move to a pipeline
+  stage, change a field, record consent or delete them in one go. Export any
+  filtered set to CSV.
+- **Contact profile:** details and custom fields, tags, lists, pipelines,
+  consent history (kept for good, never edited), notes, tasks and a timeline
+  of everything that happened.
+- **Import:** upload a CSV (up to 50,000 rows), columns are matched
+  automatically and you can change them, then "Check file" reports every
+  problem row before anything is saved. Download the problem rows as a CSV.
+  Existing contacts (same phone) are skipped or updated, your choice.
+  Imported contacts start with no texting consent.
+- **Pipelines:** as many as you like, with stages you can rename, reorder and
+  delete, and a board where you drag contacts between stages.
+- **Tasks:** due date, priority, linked contact; Open, Due today, Overdue,
+  Upcoming and Done views.
+- **Lists and tags:** regular lists, and smart lists that keep a saved filter
+  and update themselves.
+- **Custom fields:** text, number, date, dropdown, checkbox.
+- **Duplicates:** contacts sharing an email, or the same name and business,
+  are listed for review. You pick which values to keep and merge, or mark
+  them as not duplicates. Nothing is merged automatically, and two contacts
+  can never share a phone number.
+- **Recently deleted:** deleted contacts can be restored.
 
 ## What Stage 1 includes
 

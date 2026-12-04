@@ -22,15 +22,17 @@ only (decision D12); anything else needs approval first.
 - [x] 10DLC preparation guide ([10DLC-GUIDE.md](10DLC-GUIDE.md))
 
 ## Stage 2: Contacts and CRM
-- [ ] Contact list: search, filters, sorting, pagination
-- [ ] Contact profile: standard and custom fields, tags, lists, notes, tasks, consent history, timeline
-- [ ] CSV import with column mapping, row-by-row validation and error report; CSV export
-- [ ] Bulk tag, assign and edit
-- [ ] Duplicate detection by phone and email, review-and-merge (never automatic)
-- [ ] Pipelines with editable stages and drag-and-drop Kanban
-- [ ] Static and smart lists; tasks with due dates, priority and overdue view
-- [ ] Custom fields: text, number, date, dropdown, checkbox
-- [ ] Imported contacts start as "no consent recorded"
+- [x] Contact list: search, filters, sorting, pagination
+- [x] Contact profile: standard and custom fields, tags, lists, notes, tasks, consent history, timeline
+- [x] CSV import with column mapping, row-by-row validation and error report; CSV export
+- [x] Bulk tag, assign and edit
+- [x] Duplicate detection by phone and email, review-and-merge (never automatic)
+- [x] Pipelines with editable stages and drag-and-drop Kanban
+- [x] Static and smart lists; tasks with due dates, priority and overdue view
+- [x] Custom fields: text, number, date, dropdown, checkbox
+- [x] Imported contacts start as "no consent recorded"
+- [x] Consent history (append-only) and opt-in records with proof
+- [x] 10,000-row import tested (with an error report), plus browser tests for every screen
 
 ## Stage 3: Server, Inbox and two-way SMS
 - [ ] DigitalOcean server, domain, HTTPS, backups (after approval)

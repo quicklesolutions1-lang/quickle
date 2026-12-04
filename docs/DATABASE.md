@@ -21,7 +21,7 @@ nothing needs rebuilding later. Each stage adds its own tables by migration
 
 ## Tables
 
-Stage column: when the table is created. **1** = exists now.
+Stage column: when the table is created. **1** and **2** exist now.
 
 | Stage | Area | Table | Purpose and key fields | Uniqueness / main indexes |
 |---|---|---|---|---|
@@ -43,6 +43,7 @@ Stage column: when the table is created. **1** = exists now.
 | 2 | CRM | lists / list_members | Static lists, or smart lists with a stored filter | unique (list_id, contact_id) |
 | 2 | CRM | pipelines / pipeline_stages / contact_pipeline_entries | Pipelines, ordered stages, each contact's stage | unique (contact_id, pipeline_id) |
 | 2 | CRM | tasks | Title, contact, assignee, due date, priority, status | (org_id, assignee_id, status, due_at) |
+| 2 | CRM | duplicate_dismissals | Pairs of contacts you marked as "not duplicates" | unique (org_id, contact_a, contact_b) |
 | 3 | Inbox | conversations | One thread per contact per number: unread, starred, archived, last message time | unique (org_id, contact_id, phone_number_id) |
 | 3 | Inbox | conversation_categories / conversation_category_links | Categories and which conversations carry them | unique (org_id, name) |
 | 3 | Inbox | conversation_assignments | History of assignment changes | (conversation_id, created_at) |
@@ -52,7 +53,7 @@ Stage column: when the table is created. **1** = exists now.
 | 3 | Inbox | message_events | Every status update from Telnyx, with event time | (message_id, occurred_at) |
 | 3 | Telnyx | webhook_events | Raw copy of every webhook, saved before processing | unique Telnyx event ID |
 | 3 | Telnyx | phone_numbers | Number, type, Telnyx IDs, workspace, status | unique number |
-| 3 | Compliance | consent_records | Append-only consent history: status, method, source, wording, evidence, time | (org_id, contact_id, recorded_at) |
+| 2 | Compliance | consent_records | Append-only consent history: status, method, source, wording, evidence, time | (org_id, contact_id, recorded_at) |
 | 3 | Compliance | suppressions | Do-not-text list: phone, reason (STOP, manual, carrier) | unique (org_id, phone) |
 | 4 | Automations | campaigns / campaign_recipients | Campaign settings and counts; one row per recipient with eligibility and send status | unique (campaign_id, contact_id) |
 | 4 | Automations | send_schedules | Weekly schedule: start, end, daily limit per weekday | unique (org_id, weekday) |
@@ -70,3 +71,12 @@ The job queue (pg-boss, Stage 3) creates its own tables in a separate
 |---|---|---|
 | Owner (the `DATABASE_URL` user) | Migrations, the login system, system lookups (e.g. "which workspace does this user belong to?") | Everything |
 | `quickle_app` (no login) | Every business-data query, via `withOrg()` | Only its own workspace's rows, only the commands granted; no access to login tables |
+
+## Stage 2 notes
+
+- Contacts are soft-deleted (`deleted_at`); the unique phone rule only counts
+  contacts that aren't deleted.
+- Search uses a trigram index (`pg_trgm`) over name, business, email and phone.
+- `consent_records` and `activity_logs` are insert-only for `quickle_app`:
+  history can be added to but never changed.
+- Contact timeline events are `activity_logs` rows with `entity_type = 'contact'`.
