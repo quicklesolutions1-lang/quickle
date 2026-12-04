@@ -1,0 +1,114 @@
+import { z } from "zod";
+
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
+export const RECOVERY_CODE_COUNT = 10;
+
+export const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)
+  .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`);
+
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.").max(254);
+
+/** Recovery codes look like ABCDE-FGHJK. Input is forgiving about case and spaces. */
+export const recoveryCodeSchema = z
+  .string()
+  .transform((v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+  .pipe(z.string().length(10, "A recovery code has 10 letters and numbers."));
+
+export const recoverAccountSchema = z.object({
+  email: emailSchema,
+  code: recoveryCodeSchema,
+  newPassword: passwordSchema,
+});
+export type RecoverAccountInput = z.input<typeof recoverAccountSchema>;
+
+export const regenerateRecoveryCodesSchema = z.object({
+  password: z.string().min(1, "Enter your password.").max(PASSWORD_MAX_LENGTH),
+});
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional();
+
+export function isValidTimeZone(tz: string) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const updateWorkspaceSchema = z.object({
+  name: z.string().trim().min(1, "Enter a workspace name.").max(120),
+  timeZone: z.string().refine(isValidTimeZone, "Choose a valid time zone."),
+  businessLegalName: optionalText(200),
+  businessWebsite: optionalText(300),
+  businessPhone: optionalText(40),
+  businessEmail: z
+    .union([z.literal(""), emailSchema])
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional(),
+  businessAddress: optionalText(400),
+});
+export type UpdateWorkspaceInput = z.input<typeof updateWorkspaceSchema>;
+
+export const activityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.iso.datetime({ offset: true }).optional(),
+});
+
+/** Shapes returned by the API (shared by the browser and the server). */
+export interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  timeZone: string;
+  businessLegalName: string | null;
+  businessWebsite: string | null;
+  businessPhone: string | null;
+  businessEmail: string | null;
+  businessAddress: string | null;
+}
+
+export interface Me {
+  user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
+  workspace: Workspace;
+  role: "owner" | "admin" | "employee";
+  recoveryCodesRemaining: number;
+}
+
+export interface ActivityEntry {
+  id: string;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  details: Record<string, unknown>;
+  actorName: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
+/** Plain-English descriptions for activity log actions. */
+export const ACTIVITY_LABELS: Record<string, string> = {
+  "account.created": "Owner account created",
+  "auth.sign_in": "Signed in",
+  "auth.sign_in_failed": "Failed sign-in attempt",
+  "auth.sign_out": "Signed out",
+  "auth.sign_out_everywhere": "Signed out on all devices",
+  "auth.password_changed": "Password changed",
+  "auth.password_recovered": "Password reset with a recovery code",
+  "auth.two_factor_enabled": "Two-step login turned on",
+  "auth.two_factor_disabled": "Two-step login turned off",
+  "auth.recovery_codes_generated": "New recovery codes created",
+  "account.profile_updated": "Profile updated",
+  "workspace.updated": "Business details updated",
+};

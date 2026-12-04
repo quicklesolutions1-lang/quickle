@@ -1,0 +1,20 @@
+{
+  "name": "quickle",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @quickle/server --filter @quickle/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @quickle/db generate",
+    "db:migrate": "pnpm --filter @quickle/db migrate",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @quickle/web test:e2e",
+    "reset-password": "pnpm --filter @quickle/server reset-password"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

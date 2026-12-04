@@ -1,3 +1,113 @@
 # Quickle
 
-Affordable CRM and SMS platform.
+Quickle is an affordable CRM and bulk-SMS platform (a lean alternative to
+GoHighLevel), built for one agency owner. It runs in the browser from one
+small server, sends texts through **Telnyx**, and keeps every client's data
+separated from day one.
+
+It is built in stages. Each stage is finished, tested and approved before the
+next one starts. **This repository is at Stage 1: Foundation.**
+
+| Stage | What | Status |
+|---|---|---|
+| 1 | Foundation: design system, app shell, database, secure login | **Built, awaiting approval** |
+| 2 | Contacts and CRM | Next |
+| 3 | Server, domain, Inbox and two-way SMS | |
+| 4 | Campaigns and the weekly sending schedule | |
+| 5 | Workflow engine and visual builder | |
+| 6 | Reports and logs | |
+| 7 | Numbers and 10DLC registration | |
+| 8 | Home dashboard | |
+| 9 | Production launch | |
+
+See [docs/FEATURES.md](docs/FEATURES.md) for the full feature checklist.
+
+## What Stage 1 includes
+
+- **First-run setup.** The first visit creates the owner account and the
+  workspace. After that, sign-up is permanently closed.
+- **Secure login and logout.** Passwords are stored only as a slow one-way
+  hash (scrypt). The session lives in a secure, HTTP-only cookie for up to 30
+  days. "Sign out of all devices" ends every session at once.
+- **Two-step login** with any authenticator app (Google Authenticator,
+  1Password, Authy...).
+- **Password recovery without email.** At setup you get 10 one-time recovery
+  codes. Any one of them resets your password on the "Forgot password" page.
+  Because you might have lost your phone too, recovery also turns two-step
+  login off and signs out every device. Last resort: a command run on the
+  server ([docs/RUNBOOK.md](docs/RUNBOOK.md)).
+- **Brute-force protection.** Sign-in, two-step codes and recovery codes are
+  rate limited; repeated wrong two-step codes lock the account for 15 minutes.
+- **App shell** with all eight modules in the sidebar (Home, Inbox, Contacts,
+  Automations, Reports, Numbers, Registration, Account). Modules from later
+  stages show what's coming and when.
+- **Account module:** profile, password, two-step login, recovery codes,
+  signed-in devices, business details and time zone, and an activity log of
+  every sign-in and change.
+- **Design system:** colours, type, buttons, inputs, tables, dialogs, badges,
+  alerts and empty, loading and error states. Open it from the user menu →
+  *Design system*.
+- **Database** with the first migrations and three layers of workspace
+  separation (see below). The full design for every later table is in
+  [docs/DATABASE.md](docs/DATABASE.md).
+- **Automated tests:** 36 server tests and 7 browser tests, run on every
+  change by GitHub Actions.
+
+## How workspace separation works
+
+Quickle has one workspace today, but every record is tagged with its
+workspace so client workspaces can be added later without a rebuild.
+
+1. **Every request** is checked on the server: who is signed in, and whether
+   they belong to the workspace they are asking about.
+2. **The database itself** hides other workspaces' rows. Business data is only
+   read and written inside `withOrg()`, which switches to a restricted
+   database role (`quickle_app`). PostgreSQL row-level security then refuses
+   to show or change any other workspace's rows, even if the app code has a
+   bug. That role can't read login data (passwords, sessions, two-step
+   secrets) at all, and can't edit or delete the audit log.
+3. **Automated tests** create two workspaces and try to read or change the
+   other one's data through every endpoint and directly in the database. A
+   further test fails if any future table with an `org_id` column is added
+   without row-level security.
+
+## Technology
+
+All free and open source: TypeScript, Node.js 22, React + Vite, Tailwind CSS,
+Radix UI, TanStack Router and Query, Fastify, PostgreSQL 16, Drizzle ORM,
+Better Auth, Zod, Pino, Vitest and Playwright. The only paid services Quickle
+will ever need are the server, the domain and Telnyx.
+
+```
+apps/
+  server/   API and login system (Fastify + Better Auth)
+  web/      The browser app (React)
+packages/
+  db/       Database schema, migrations and the withOrg() helper
+  shared/   Rules and types shared by browser and server
+docs/       Feature checklist, database design, runbook, 10DLC guide
+```
+
+## Running it on a development machine
+
+You need Node.js 22, pnpm 10 and PostgreSQL 16 (or Docker).
+
+```bash
+pnpm install
+docker compose -f docker-compose.dev.yml up -d   # or use your own PostgreSQL
+cp .env.example .env                             # then set AUTH_SECRET
+pnpm db:migrate
+pnpm dev                                         # http://localhost:5173
+```
+
+Tests (server tests use a database named `quickle_test`, browser tests one
+named `quickle_e2e`; both are wiped on every run):
+
+```bash
+pnpm typecheck
+pnpm test        # server: login, security, workspace separation
+pnpm test:e2e    # browser: clicks through the real app
+```
+
+Nothing in Stage 1 talks to Telnyx or costs money. The server, domain and
+Telnyx setup come in Stage 3, after your approval.

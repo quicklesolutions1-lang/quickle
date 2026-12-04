@@ -1,0 +1,47 @@
+# Runs every automated check on each push and pull request.
+# Free for private repositories within GitHub's monthly included minutes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: quickle
+          POSTGRES_PASSWORD: quickle
+          POSTGRES_DB: quickle_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U quickle"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create the browser-test database
+        run: PGPASSWORD=quickle psql -h localhost -U quickle -d quickle_test -c "create database quickle_e2e"
+      - name: Type check
+        run: pnpm typecheck
+      - name: Server tests (login, security, workspace separation)
+        run: pnpm test
+      - name: Build the web app
+        run: pnpm --filter @quickle/web build
+      - name: Install browser
+        run: pnpm --filter @quickle/web exec playwright install --with-deps chromium
+      - name: Browser tests
+        run: pnpm test:e2e
