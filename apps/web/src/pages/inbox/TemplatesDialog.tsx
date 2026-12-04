@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { MERGE_FIELDS, unknownMergeFields, type MergeField, type TemplateSummary } from "@quickle/shared";
@@ -81,6 +81,7 @@ function TemplateForm({ template, onDone, onCancel }: { template?: TemplateSumma
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<number | null>(null);
   const unknown = unknownMergeFields(body);
 
   function insert(field: MergeField) {
@@ -89,12 +90,20 @@ function TemplateForm({ template, onDone, onCancel }: { template?: TemplateSumma
     if (!el) return setBody((b) => b + token);
     const start = el.selectionStart;
     const next = body.slice(0, start) + token + body.slice(el.selectionEnd);
+    caret.current = start + token.length;
     setBody(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + token.length, start + token.length);
-    });
   }
+
+  // Put the cursor after the inserted field as soon as React has rendered the
+  // new text (before the browser handles any more typing).
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (el && caret.current !== null) {
+      el.focus();
+      el.setSelectionRange(caret.current, caret.current);
+      caret.current = null;
+    }
+  }, [body]);
 
   return (
     <form
