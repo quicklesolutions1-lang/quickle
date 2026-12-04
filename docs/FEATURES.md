@@ -1,0 +1,66 @@
+# Quickle feature checklist
+
+`[x]` built and tested · `[ ]` not built yet. Each stage's items are approved
+by Vincent before the next stage starts. Scope is the eight approved modules
+only (decision D12); anything else needs approval first.
+
+## Stage 1: Foundation
+- [x] Repository, README, this checklist
+- [x] Design system: colours, type, buttons, inputs, selects, checkboxes, tables, dialogs, badges, alerts, empty, loading and error states
+- [x] App shell: sidebar with all eight modules, workspace name, user menu, works on phones
+- [x] Database design for the full product ([DATABASE.md](DATABASE.md)); first migrations
+- [x] Row-level security and the restricted `quickle_app` database role
+- [x] First-run owner setup; sign-up closed afterwards
+- [x] Login, logout, sign out of all devices
+- [x] Two-step login (authenticator app)
+- [x] 10 one-time recovery codes; password reset with a code; server-side last-resort reset
+- [x] Brute-force protection on sign-in, two-step codes and recovery
+- [x] Cross-site request protection, security headers, plain error messages with a reference code, secrets kept out of logs
+- [x] Account: profile, password, two-step login, recovery codes, business details and time zone, activity log
+- [x] Automated tests, including two-workspace separation through every endpoint
+- [x] GitHub Actions runs every test on each change
+- [x] 10DLC preparation guide ([10DLC-GUIDE.md](10DLC-GUIDE.md))
+
+## Stage 2: Contacts and CRM
+- [ ] Contact list: search, filters, sorting, pagination
+- [ ] Contact profile: standard and custom fields, tags, lists, notes, tasks, consent history, timeline
+- [ ] CSV import with column mapping, row-by-row validation and error report; CSV export
+- [ ] Bulk tag, assign and edit
+- [ ] Duplicate detection by phone and email, review-and-merge (never automatic)
+- [ ] Pipelines with editable stages and drag-and-drop Kanban
+- [ ] Static and smart lists; tasks with due dates, priority and overdue view
+- [ ] Custom fields: text, number, date, dropdown, checkbox
+- [ ] Imported contacts start as "no consent recorded"
+
+## Stage 3: Server, Inbox and two-way SMS
+- [ ] DigitalOcean server, domain, HTTPS, backups (after approval)
+- [ ] Telnyx sending, receiving, delivery status; signed webhooks with duplicate guard
+- [ ] Live inbox: filters, unread counts, categories, star, archive, notes
+- [ ] Message templates with merge fields; segment counter
+- [ ] STOP / START / HELP handling, suppression list, consent records
+- [ ] Basic number assignment
+
+## Stage 4: Campaigns
+- [ ] Audience from lists, tags or filters; eligibility report (consent-gated)
+- [ ] Templates and merge fields; preview; test send
+- [ ] Scheduling with time zones
+- [ ] Weekly sending schedule: start, end and daily limit per weekday, editable
+- [ ] Pause, resume, cancel, duplicate; live results
+
+## Stage 5: Workflows
+- [ ] Engine: triggers, steps, waits, wait-for-reply, retries, versions, run history
+- [ ] Visual drag-and-drop builder
+
+## Stage 6: Reports and logs
+- [ ] Sent, delivered, failed, received, reply, opt-out and cost metrics with written formulas
+- [ ] Charts over time; campaign and workflow reports; searchable logs; CSV export
+
+## Stage 7: Numbers and Registration
+- [ ] Search, buy, assign, release numbers with price and confirmation
+- [ ] 10DLC brand and campaign records, submission and status sync
+
+## Stage 8: Home dashboard
+- [ ] Activity, statistics, conversations, workflows, tasks; quick actions
+
+## Stage 9: Production launch
+- [ ] Full end-to-end and security pass, backup-restore drill, monitoring, go-live
