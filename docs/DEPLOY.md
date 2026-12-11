@@ -5,8 +5,8 @@ This is a one-time setup, about 30–45 minutes. You need:
 | What | Cost | Where |
 |---|---|---|
 | DigitalOcean server ("Droplet"), Basic, Regular, 1 GB / 1 CPU | $6/month | digitalocean.com |
-| Weekly server backups (optional, recommended) | $1.20/month | tick "Backups" when creating the droplet |
-| A domain name | about $10–15/year | any registrar (Namecheap, Porkbun, Cloudflare Registrar…) |
+| Weekly server backups (optional, not needed) | $1.20/month | tick "Backups" when creating the droplet |
+| A domain name | about $10–15/year | Porkbun (about $11.81/year, same price to renew) |
 | Telnyx phone number with SMS | about $1/month + per text | your Telnyx account |
 
 Quickle itself also makes its own nightly database backup on the server,
@@ -20,7 +20,7 @@ kept for 14 days, at no extra cost.
 4. Size: **Basic → Regular → $6/mo (1 GB, 1 CPU)**.
 5. Authentication: choose **Password** and pick a long one (save it in your
    password manager). An SSH key is fine too if you have one.
-6. Optional: tick **Backups** (weekly, +$1.20/month).
+6. Leave **Backups** unticked: Quickle makes its own nightly backup.
 7. Hostname: `quickle`. Create it, and copy its **IPv4 address**.
 
 ## 2. Point your domain at the server
@@ -46,8 +46,7 @@ take a few minutes, sometimes up to an hour.
 4. Midway it prints a **deploy key** (a line starting `ssh-ed25519`). It lets
    the server download Quickle's code from GitHub, read-only. Add it in
    GitHub: repository **Settings → Deploy keys → Add deploy key** (leave
-   "Allow write access" off), or send it to Claude to add for you. Then
-   press Enter.
+   "Allow write access" off). Then press Enter.
 5. When it says **Done**, open your web address. You'll see Quickle's
    first-run setup: create your account and save your recovery codes.
 
