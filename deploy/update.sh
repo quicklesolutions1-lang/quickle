@@ -14,8 +14,13 @@ echo "==> Building the web app"
 sudo -u quickle -H bash -c 'cd /opt/quickle/app && pnpm --filter @quickle/web build'
 echo "==> Restarting (database updates run automatically on start)"
 systemctl restart quickle
-sleep 4
-if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+# Starting takes a little while on the small server, so wait up to a minute.
+ok=""
+for _ in $(seq 1 30); do
+  sleep 2
+  if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then ok=1; break; fi
+done
+if [[ -n $ok ]]; then
   echo "==> Quickle is running: version $(git rev-parse --short HEAD)"
 else
   echo "!! Quickle didn't start. See: journalctl -u quickle -n 100"
