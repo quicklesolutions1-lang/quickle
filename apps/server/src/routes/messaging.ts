@@ -166,7 +166,7 @@ export async function messagingRoutes(app: FastifyInstance) {
       return {
         provider: app.messaging.provider.kind,
         apiKeySet: !!app.ctx.env.TELNYX_API_KEY,
-        webhookKeySet: !!app.ctx.env.TELNYX_PUBLIC_KEY,
+        webhookKeySet: !!app.ctx.env.TELNYX_PUBLIC_KEY && app.messaging.provider.webhookKeyValid !== false,
         webhookUrl: webhookUrl(app.ctx.env),
         numbers: n,
       };
