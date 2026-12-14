@@ -3,6 +3,7 @@ import { messageEvents, messages, webhookEvents, withOrg, type Database } from "
 import type { FastifyBaseLogger } from "fastify";
 import type { Env } from "../env.js";
 import { processWebhook, RetryLater } from "./messaging.js";
+import { runCampaigns } from "./campaigns.js";
 import { SendError, type SmsProvider } from "./provider.js";
 
 const MAX_SEND_ATTEMPTS = 5;
@@ -15,8 +16,8 @@ function backoff(attempt: number) {
 
 export interface Messaging {
   provider: SmsProvider;
-  /** Run the sender now instead of waiting for the next tick. */
-  kick: () => void;
+  /** Run the sender now instead of waiting for the next tick. Pass true after starting a campaign. */
+  kick: (campaigns?: boolean) => void;
   /** Send everything due and process stored webhooks. Returns when done (for tests). */
   runOnce: () => Promise<void>;
   stop: () => void;
@@ -29,6 +30,9 @@ export function webhookUrl(env: Env) {
 export function createMessaging(db: Database, env: Env, provider: SmsProvider, log: FastifyBaseLogger): Messaging {
   let running: Promise<void> | null = null;
   let again = false;
+  // Campaigns are paced per minute, so checking every 10 seconds is plenty.
+  let lastCampaignPass = 0;
+  let campaignsNow = false;
 
   async function sendDue() {
     for (;;) {
@@ -127,6 +131,12 @@ export function createMessaging(db: Database, env: Env, provider: SmsProvider, l
       try {
         await processWebhooks();
         await recoverStuck();
+        // In tests (worker off) campaigns are driven by hand with a chosen time.
+        if (env.WORKER === "on" && (campaignsNow || Date.now() - lastCampaignPass >= 10_000)) {
+          campaignsNow = false;
+          lastCampaignPass = Date.now();
+          await runCampaigns(db, new Date(), log);
+        }
         await sendDue();
       } catch (error) {
         log.error({ err: error }, "messaging worker error");
@@ -150,7 +160,8 @@ export function createMessaging(db: Database, env: Env, provider: SmsProvider, l
 
   return {
     provider,
-    kick: () => {
+    kick: (campaigns = false) => {
+      if (campaigns) campaignsNow = true;
       if (env.WORKER === "on") setImmediate(() => void runOnce());
     },
     runOnce,

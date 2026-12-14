@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   defaultKeywordReplies,
+  supportContactOf,
   keywordRepliesSchema,
   normalizePhone,
   phoneNumberInputSchema,
@@ -176,7 +177,14 @@ export async function messagingRoutes(app: FastifyInstance) {
   app.get("/api/messaging/keyword-replies", async (req) =>
     inWorkspace(app, req, async (tx, s) => {
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, s.orgId));
-      return { help: org?.smsHelpReply ?? null, stop: org?.smsStopReply ?? null, start: org?.smsStartReply ?? null, defaults: defaultKeywordReplies(org?.name ?? "") };
+      const supportContact = supportContactOf(org);
+      return {
+        help: org?.smsHelpReply ?? null,
+        stop: org?.smsStopReply ?? null,
+        start: org?.smsStartReply ?? null,
+        defaults: defaultKeywordReplies(org?.name ?? "", supportContact),
+        supportContact,
+      };
     }),
   );
 

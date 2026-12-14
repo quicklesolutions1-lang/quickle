@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatPhone } from "./phone.js";
 
 /* ------------------------------ Segments ------------------------------ */
 
@@ -61,9 +62,22 @@ export function detectKeyword(text: string): "stop" | "start" | "help" | null {
   return null;
 }
 
-export function defaultKeywordReplies(business: string) {
+/** How people reach you for help: your business email, else your business phone. */
+export function supportContactOf(org: { businessEmail?: string | null; businessPhone?: string | null } | null | undefined) {
+  if (org?.businessEmail) return org.businessEmail;
+  if (org?.businessPhone) return formatPhone(org.businessPhone);
+  return null;
+}
+
+/**
+ * Quickle's default keyword replies. Carriers require the HELP reply to say how
+ * to reach you, so it includes your business email or phone when you've added one.
+ */
+export function defaultKeywordReplies(business: string, supportContact?: string | null) {
   return {
-    help: `${business}: Reply STOP to stop receiving texts. Msg & data rates may apply.`,
+    help: supportContact
+      ? `${business}: For help, contact ${supportContact}. Msg & data rates may apply. Reply STOP to opt out.`
+      : `${business}: Reply STOP to stop receiving texts. Msg & data rates may apply.`,
     stop: `${business}: You're unsubscribed and won't receive more texts. Reply START to resubscribe.`,
     start: `${business}: You're subscribed again. Reply STOP to stop, HELP for help. Msg & data rates may apply.`,
   };

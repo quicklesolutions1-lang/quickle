@@ -1,5 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { countSegments, defaultKeywordReplies, detectKeyword, normalizePhone } from "@quickle/shared";
+import { countSegments, defaultKeywordReplies, detectKeyword, normalizePhone, supportContactOf } from "@quickle/shared";
 import {
   contacts,
   conversations,
@@ -194,7 +194,7 @@ export async function processWebhook(db: Database, event: typeof webhookEvents.$
       const keyword = detectKeyword(text);
       if (!keyword) return;
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, number.orgId));
-      const defaults = defaultKeywordReplies(org?.name ?? "Us");
+      const defaults = defaultKeywordReplies(org?.name ?? "Us", supportContactOf(org));
       const proof = `Texted "${text.trim().slice(0, 40)}" to ${to} on ${occurredAt.toISOString()}`;
       if (keyword === "stop") {
         if (contact!.consentStatus !== "opted_out") {
