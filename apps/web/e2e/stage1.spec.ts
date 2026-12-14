@@ -65,7 +65,7 @@ test("every module is reachable from the sidebar", async ({ page }) => {
   for (const [label, heading] of [
     ["Inbox", "Inbox"],
     ["Contacts", "Contacts"],
-    ["Automations", "Automations"],
+    ["Automations", "Campaigns"],
     ["Reports", "Reports"],
     ["Numbers", "Numbers"],
     ["Registration", "Registration"],

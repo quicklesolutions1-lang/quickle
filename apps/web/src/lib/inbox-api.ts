@@ -35,7 +35,7 @@ export const inboxApi = {
   deleteNumber: (id: string) => request<unknown>("DELETE", `/api/numbers/${id}`),
   status: () => request<MessagingStatus>("GET", "/api/messaging/status"),
   keywordReplies: () =>
-    request<{ help: string | null; stop: string | null; start: string | null; defaults: { help: string; stop: string; start: string } }>("GET", "/api/messaging/keyword-replies"),
+    request<{ help: string | null; stop: string | null; start: string | null; defaults: { help: string; stop: string; start: string }; supportContact: string | null }>("GET", "/api/messaging/keyword-replies"),
   saveKeywordReplies: (input: { help: string | null; stop: string | null; start: string | null }) => request<unknown>("PUT", "/api/messaging/keyword-replies", input),
   simulateInbound: (from: string, text: string) => request<unknown>("POST", "/api/dev/inbound", { from, text }),
 };

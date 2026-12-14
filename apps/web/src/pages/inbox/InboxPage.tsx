@@ -386,7 +386,7 @@ function CategoryPicker({ categories, value, onChange }: { categories: { id: str
   );
 }
 
-function TemplatePicker({ onPick }: { onPick: (body: string) => void }) {
+export function TemplatePicker({ onPick }: { onPick: (body: string) => void }) {
   const templates = useQuery({ queryKey: ["templates"], queryFn: inboxApi.templates });
   const [open, setOpen] = useState(false);
   return (

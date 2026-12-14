@@ -36,7 +36,7 @@ only (decision D12); anything else needs approval first.
 
 ## Stage 3: Server, Inbox and two-way SMS
 - [x] Server setup script: HTTPS (Caddy), firewall, nightly backups, auto security updates ([DEPLOY.md](DEPLOY.md))
-- [ ] Live on DigitalOcean with your domain (needs your accounts)
+- [x] Live on DigitalOcean with your domain
 - [x] Telnyx sending, receiving, delivery status; signed webhooks with duplicate guard
 - [x] Live inbox: filters, unread counts, categories, star, archive, notes
 - [x] Message templates with merge fields; segment counter
@@ -46,11 +46,13 @@ only (decision D12); anything else needs approval first.
 - [x] Test mode: nothing is sent; incoming texts can be simulated
 
 ## Stage 4: Campaigns
-- [ ] Audience from lists, tags or filters; eligibility report (consent-gated)
-- [ ] Templates and merge fields; preview; test send
-- [ ] Scheduling with time zones
-- [ ] Weekly sending schedule: start, end and daily limit per weekday, editable
-- [ ] Pause, resume, cancel, duplicate; live results
+- [x] Audience from lists, tags, pipelines or stages; eligibility report (consent-gated)
+- [x] Templates and merge fields; preview of the message
+- [x] Scheduling in your workspace's time zone
+- [x] Weekly sending schedule: start, end and daily limit per weekday, editable; quiet hours 8 AM to 9 PM
+- [x] Pause, resume, cancel; live results (sent, delivered, failed, replies, opt-outs)
+- [x] Default HELP reply includes your support contact (10DLC)
+- [ ] Test send to your own phone and duplicate a campaign (small follow-ups, not in this stage)
 
 ## Stage 5: Workflows
 - [ ] Engine: triggers, steps, waits, wait-for-reply, retries, versions, run history

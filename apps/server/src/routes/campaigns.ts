@@ -47,18 +47,17 @@ async function audienceLabels(tx: OrgTx, rows: CampaignRow[]) {
   const tagIds = [...new Set(audiences.flatMap((a) => a.tagIds ?? []))];
   const stageIds = [...new Set(audiences.flatMap((a) => (a.stageId ? [a.stageId] : [])))];
   const pipelineIds = [...new Set(audiences.flatMap((a) => (a.pipelineId ? [a.pipelineId] : [])))];
-  const [listRows, tagRows, stageRows, pipelineRows] = await Promise.all([
-    listIds.length ? tx.select({ id: lists.id, name: lists.name }).from(lists).where(inArray(lists.id, listIds)) : [],
-    tagIds.length ? tx.select({ id: tags.id, name: tags.name }).from(tags).where(inArray(tags.id, tagIds)) : [],
-    stageIds.length
-      ? tx
+  // One query at a time: a transaction holds a single connection.
+  const listRows = listIds.length ? await tx.select({ id: lists.id, name: lists.name }).from(lists).where(inArray(lists.id, listIds)) : [];
+  const tagRows = tagIds.length ? await tx.select({ id: tags.id, name: tags.name }).from(tags).where(inArray(tags.id, tagIds)) : [];
+  const stageRows = stageIds.length
+      ? await tx
           .select({ id: pipelineStages.id, name: pipelineStages.name, pipeline: pipelines.name })
           .from(pipelineStages)
           .innerJoin(pipelines, eq(pipelines.id, pipelineStages.pipelineId))
           .where(inArray(pipelineStages.id, stageIds))
-      : [],
-    pipelineIds.length ? tx.select({ id: pipelines.id, name: pipelines.name }).from(pipelines).where(inArray(pipelines.id, pipelineIds)) : [],
-  ]);
+      : [];
+  const pipelineRows = pipelineIds.length ? await tx.select({ id: pipelines.id, name: pipelines.name }).from(pipelines).where(inArray(pipelines.id, pipelineIds)) : [];
   const name = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? "(deleted)";
   return audiences.map((a) => {
     const parts: string[] = [];
@@ -73,11 +72,9 @@ async function audienceLabels(tx: OrgTx, rows: CampaignRow[]) {
 }
 
 async function summaries(tx: OrgTx, rows: CampaignRow[]): Promise<CampaignSummary[]> {
-  const [labels, stats, numbers] = await Promise.all([
-    audienceLabels(tx, rows),
-    campaignStats(tx, rows.map((r) => r.id)),
-    tx.select({ id: phoneNumbers.id, number: phoneNumbers.number }).from(phoneNumbers),
-  ]);
+  const labels = await audienceLabels(tx, rows);
+  const stats = await campaignStats(tx, rows.map((r) => r.id));
+  const numbers = await tx.select({ id: phoneNumbers.id, number: phoneNumbers.number }).from(phoneNumbers);
   const fallback = await defaultNumber(tx);
   return rows.map((r, i) => ({
     id: r.id,
@@ -242,22 +239,20 @@ export async function campaignRoutes(app: FastifyInstance) {
       if (q.status === "replied") conds.push(repliedSql);
       if (q.status === "opted_out") conds.push(optedOutSql);
       const where = and(...conds);
-      const [rows, [count]] = await Promise.all([
-        tx
+      const rows = await tx
           .select({ r: campaignRecipients, c: contacts, m: messages, replied: repliedSql, optedOut: optedOutSql })
           .from(campaignRecipients)
           .innerJoin(contacts, eq(contacts.id, campaignRecipients.contactId))
           .leftJoin(messages, eq(messages.id, campaignRecipients.messageId))
           .where(where)
-          .orderBy(asc(campaignRecipients.createdAt), asc(campaignRecipients.id))
+          .orderBy(asc(campaignRecipients.createdAt), sql`lower(coalesce(${contacts.firstName}, '') || ' ' || coalesce(${contacts.lastName}, ''))`, asc(campaignRecipients.id))
           .limit(RECIPIENT_PAGE)
-          .offset((q.page - 1) * RECIPIENT_PAGE),
-        tx
+          .offset((q.page - 1) * RECIPIENT_PAGE);
+      const [count] = await tx
           .select({ n: sql<number>`count(*)::int` })
           .from(campaignRecipients)
           .leftJoin(messages, eq(messages.id, campaignRecipients.messageId))
-          .where(where),
-      ]);
+          .where(where);
       const recipients: RecipientEntry[] = rows.map(({ r, c, m, replied, optedOut }) => {
         let status: RecipientEntry["status"];
         let detail: string | null = null;

@@ -6,21 +6,41 @@ small server, sends texts through **Telnyx**, and keeps every client's data
 separated from day one.
 
 It is built in stages. Each stage is finished, tested and approved before the
-next one starts. **This repository is at Stage 3: Server, Inbox and two-way SMS.**
+next one starts. **This repository is at Stage 4: Campaigns and safe bulk texting.**
 
 | Stage | What | Status |
 |---|---|---|
 | 1 | Foundation: design system, app shell, database, secure login | Done |
 | 2 | Contacts and CRM | Done |
-| 3 | Server, domain, Inbox and two-way SMS | **Built, going live next** |
-| 4 | Campaigns and the weekly sending schedule | Next |
-| 5 | Workflow engine and visual builder | |
+| 3 | Server, domain, Inbox and two-way SMS | Done (live) |
+| 4 | Campaigns and the weekly sending schedule | **Built, in review** |
+| 5 | Workflow engine and visual builder | Next |
 | 6 | Reports and logs | |
 | 7 | Numbers and 10DLC registration | |
 | 8 | Home dashboard | |
 | 9 | Production launch | |
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the full feature checklist.
+
+## What Stage 4 includes
+
+- **Campaigns** (Automations → Campaigns): pick who gets the text by list,
+  tags, pipeline or pipeline stage; write it with merge fields or a saved
+  template; choose the sending number; start now or schedule it.
+- **Consent gate:** only contacts who opted in, or who texted you first, get a
+  campaign text. Opted-out, suppressed, deleted and phone-less contacts are
+  skipped. You see how many will be skipped, and why, before you send.
+  Consent is checked again just before each text goes out.
+- **Weekly send schedule** (Automations → Send schedule): start time, end time
+  and daily limit for each weekday, in your workspace's time zone. Texts are
+  spread evenly across the window. Quiet hours: never before 8 AM or after
+  9 PM. The daily limit covers all campaigns together.
+- **Pause, resume, cancel and delete** campaigns. A campaign pauses itself
+  with a reason if its number stops working.
+- **Results per campaign:** sent, delivered, failed, replies and opt-outs,
+  plus a recipient list you can filter by each of those.
+- **HELP reply with your contact:** the default HELP reply now includes your
+  business email (or phone) from Account → Business, as 10DLC requires.
 
 ## What Stage 3 includes
 
