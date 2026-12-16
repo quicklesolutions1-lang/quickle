@@ -3,6 +3,7 @@ import { cn } from "../../lib/cn";
 
 const TABS = [
   { to: "/automations", label: "Campaigns", match: (p: string) => p === "/automations" || p.startsWith("/automations/campaigns") },
+  { to: "/automations/workflows", label: "Workflows", match: (p: string) => p.startsWith("/automations/workflows") },
   { to: "/automations/schedule", label: "Send schedule", match: (p: string) => p.startsWith("/automations/schedule") },
 ] as const;
 
@@ -24,9 +25,6 @@ export function AutomationsLayout() {
             </Link>
           );
         })}
-        <span className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-subtle" title="The visual workflow builder comes in Stage 5.">
-          Workflows · Stage 5
-        </span>
       </nav>
       <Outlet />
     </>

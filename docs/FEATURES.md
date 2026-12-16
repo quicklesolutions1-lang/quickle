@@ -60,8 +60,12 @@ only (decision D12); anything else needs approval first.
 - [x] Form entries become contacts (source "Website form"), messages saved as notes; spam honeypot and rate limit
 
 ## Stage 5: Workflows
-- [ ] Engine: triggers, steps, waits, wait-for-reply, retries, versions, run history
-- [ ] Visual drag-and-drop builder
+- [x] Triggers: contact created, contact updated, tag added, pipeline stage changed, text received
+- [x] Steps: send a text (consent-gated, send hours), wait, wait for a reply, if/else, add/remove tag, update field, move stage, create task, notify me, end
+- [x] Engine: state saved in the database (survives restarts), retries with limits, duplicate-event protection, one run per contact at a time, no trigger loops
+- [x] Versions: contacts stay on the version they started; restore an old version into the draft
+- [x] Turn on (checked first), pause, resume, stop runs, add a contact by hand, delete
+- [x] Visual drag-and-drop builder; run history with each step and error details; notification bell
 
 ## Stage 6: Reports and logs
 - [ ] Sent, delivered, failed, received, reply, opt-out and cost metrics with written formulas

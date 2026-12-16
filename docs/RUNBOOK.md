@@ -92,6 +92,20 @@ Open the campaign. It tells you why:
 Campaigns are sent by the background worker, so they keep going with your
 computer off. Texts go out a few at a time, spread across the day's hours.
 
+## A workflow isn't running
+
+1. Open Automations → Workflows. The workflow must say **Active**. Paused or
+   Draft workflows start nobody.
+2. Open it and look at **Before it can run**: anything listed there (a
+   deleted tag, a missing number) has to be fixed, then press Publish changes.
+3. Check the **History** tab. A contact marked "Waiting for send hours" is
+   waiting for your send schedule to open (Automations → Send schedule). A
+   "Skipped" text means that contact can't get texts (no consent, opted out,
+   or no phone). A failed run shows the reason under its name.
+4. Changes made by a workflow, and contacts already in the workflow, don't
+   start it again. That's on purpose, so workflows can't loop.
+5. If nothing moves at all, check Quickle is running (see "Is it running?").
+
 ## Restore a backup
 
 Nightly backups are in `/var/backups/quickle` (14 days). To restore one
