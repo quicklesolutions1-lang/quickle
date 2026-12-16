@@ -164,6 +164,8 @@ export const organizations = pgTable("organizations", {
   smsHelpReply: text("sms_help_reply"),
   smsStopReply: text("sms_stop_reply"),
   smsStartReply: text("sms_start_reply"),
+  /** Weekly campaign sending windows and daily limits. Null = Quickle's default. */
+  sendSchedule: jsonb("send_schedule").$type<Record<string, unknown>>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -708,6 +710,68 @@ export const suppressions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique("suppressions_org_phone_uq").on(t.orgId, t.phone)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Stage 4: campaigns                                                  */
+/* ------------------------------------------------------------------ */
+
+export const CAMPAIGN_STATUSES = ["draft", "scheduled", "sending", "paused", "completed", "cancelled"] as const;
+
+/** A bulk text to a list, tag or pipeline stage. Only consenting contacts get it. */
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    body: text("body").notNull(),
+    /** Who it goes to: a contact filter limited to a list, tags and/or a pipeline stage. */
+    audience: jsonb("audience").$type<Record<string, unknown>>().notNull(),
+    /** Number it's sent from. Null = the workspace's default number. */
+    phoneNumberId: uuid("phone_number_id"),
+    status: text("status", { enum: CAMPAIGN_STATUSES }).notNull().default("draft"),
+    /** Why sending stopped by itself (for example the number was turned off). */
+    pausedReason: text("paused_reason"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdByUserId: uuid("created_by_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("campaigns_id_org_uq").on(t.id, t.orgId),
+    index("campaigns_org_created_idx").on(t.orgId, t.createdAt.desc()),
+    index("campaigns_due_idx").on(t.status, t.scheduledAt),
+    sameOrg("campaigns_number_fk", [t.phoneNumberId, t.orgId], [phoneNumbers.id, phoneNumbers.orgId]).onDelete("set null"),
+  ],
+);
+
+export const RECIPIENT_STATUSES = ["pending", "queued", "skipped", "cancelled"] as const;
+
+/** Everyone a campaign was meant for, fixed when it starts: who got it and who was skipped and why. */
+export const campaignRecipients = pgTable(
+  "campaign_recipients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    campaignId: uuid("campaign_id").notNull(),
+    contactId: uuid("contact_id").notNull(),
+    status: text("status", { enum: RECIPIENT_STATUSES }).notNull(),
+    skipReason: text("skip_reason", { enum: ["no_phone", "opted_out", "no_consent", "deleted"] }),
+    messageId: uuid("message_id"),
+    queuedAt: timestamp("queued_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("campaign_recipients_campaign_contact_uq").on(t.campaignId, t.contactId),
+    index("campaign_recipients_status_idx").on(t.campaignId, t.status),
+    index("campaign_recipients_queued_idx").on(t.orgId, t.queuedAt),
+    sameOrg("campaign_recipients_campaign_fk", [t.campaignId, t.orgId], [campaigns.id, campaigns.orgId]).onDelete("cascade"),
+    sameOrg("campaign_recipients_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+    sameOrg("campaign_recipients_message_fk", [t.messageId, t.orgId], [messages.id, messages.orgId]).onDelete("set null"),
+  ],
 );
 
 export const authSchema = {

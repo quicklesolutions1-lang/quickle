@@ -98,3 +98,20 @@ job-queue software is needed. Later stages schedule work the same way
 - `contacts.first_inbound_at` records when someone first texted you.
 - `organizations.sms_help_reply / sms_stop_reply / sms_start_reply` hold
   custom automatic replies (empty = default wording).
+
+## Stage 4 notes
+
+- `campaign_recipients` is filled once when a campaign starts: everyone in the
+  audience gets a row, and anyone who can't be texted is stored as `skipped`
+  with a reason (`no_phone`, `opted_out`, `no_consent`, `deleted`). Consent is
+  checked again right before each text; a contact who opts out in between is
+  skipped then.
+- Eligible = opted in, or texted you first (`first_inbound_at`), and not opted
+  out, not on `suppressions`.
+- Each sent recipient points at its `messages` row (`message_id`), which is
+  where delivered/failed comes from. Replies and opt-outs are counted from
+  later inbound messages and consent records.
+- `organizations.send_schedule` (JSON) holds the weekly schedule; empty means
+  the default (weekdays 9 AM to 6 PM, 200 a day, weekends off).
+- Foreign keys between campaign tables use `(org_id, id)` pairs, so a row can
+  never point into another workspace.

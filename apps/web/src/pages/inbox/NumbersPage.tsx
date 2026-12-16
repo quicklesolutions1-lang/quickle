@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { CheckCircle2, CircleDashed, MoreHorizontal, Phone, Plus, RefreshCw } from "lucide-react";
 import { formatPhone } from "@quickle/shared";
 import { inboxApi } from "../../lib/inbox-api";
@@ -241,6 +242,15 @@ function KeywordRepliesCard() {
           }
         }}
       >
+        {!q.data.supportContact && !form.help.trim() && (
+          <Alert tone="warning" title="Add how people can reach you">
+            Carriers require the HELP reply to include a support email or phone. Add one under{" "}
+            <Link to="/account" search={{ tab: "business" }} className="underline">
+              Account, Business
+            </Link>{" "}
+            and Quickle puts it in the reply for you.
+          </Alert>
+        )}
         {rows.map(([k, label]) => (
           <Field key={k} label={`When someone texts ${label}`}>
             {(p) => <Textarea {...p} rows={2} value={form[k]} placeholder={q.data.defaults[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />}

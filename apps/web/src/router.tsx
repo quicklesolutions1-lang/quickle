@@ -23,6 +23,11 @@ import { ImportPage } from "./pages/contacts/ImportPage";
 import { DuplicatesPage } from "./pages/contacts/DuplicatesPage";
 import { InboxPage } from "./pages/inbox/InboxPage";
 import { NumbersPage } from "./pages/inbox/NumbersPage";
+import { AutomationsLayout } from "./pages/automations/AutomationsLayout";
+import { CampaignsPage } from "./pages/automations/CampaignsPage";
+import { CampaignEditorPage } from "./pages/automations/CampaignEditorPage";
+import { CampaignDetailPage } from "./pages/automations/CampaignDetailPage";
+import { SendSchedulePage } from "./pages/automations/SendSchedulePage";
 import { ErrorState } from "./ui";
 
 const rootRoute = createRootRoute({
@@ -92,7 +97,7 @@ const appLayout = createRoute({
 
 const homeRoute = createRoute({ getParentRoute: () => appLayout, path: "/", component: HomePage });
 
-const moduleRoutes = MODULES.filter((m) => m.key !== "home" && m.key !== "account" && m.key !== "contacts" && m.key !== "inbox" && m.key !== "numbers").map((m) =>
+const moduleRoutes = MODULES.filter((m) => m.key !== "home" && m.key !== "account" && m.key !== "contacts" && m.key !== "inbox" && m.key !== "numbers" && m.key !== "automations").map((m) =>
   createRoute({ getParentRoute: () => appLayout, path: m.path, component: () => <ModulePage moduleKey={m.key} /> }),
 );
 
@@ -136,11 +141,20 @@ const inboxRoute = createRoute({
 });
 const numbersRoute = createRoute({ getParentRoute: () => appLayout, path: "/numbers", component: NumbersPage });
 
+const automationsLayout = createRoute({ getParentRoute: () => appLayout, path: "/automations", component: AutomationsLayout });
+const automationsRoutes = [
+  createRoute({ getParentRoute: () => automationsLayout, path: "/", component: CampaignsPage }),
+  createRoute({ getParentRoute: () => automationsLayout, path: "/schedule", component: SendSchedulePage }),
+  createRoute({ getParentRoute: () => automationsLayout, path: "/campaigns/new", component: CampaignEditorPage }),
+  createRoute({ getParentRoute: () => automationsLayout, path: "/campaigns/$campaignId", component: CampaignDetailPage }),
+  createRoute({ getParentRoute: () => automationsLayout, path: "/campaigns/$campaignId/edit", component: CampaignEditorPage }),
+] as const;
+
 const designRoute = createRoute({ getParentRoute: () => appLayout, path: "/design-system", component: DesignSystemPage });
 
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([loginRoute, twoStepRoute, setupRoute, forgotRoute]),
-  appLayout.addChildren([homeRoute, ...moduleRoutes, contactsLayout.addChildren([...contactsRoutes, contactProfile]), inboxRoute, numbersRoute, accountRoute, designRoute]),
+  appLayout.addChildren([homeRoute, ...moduleRoutes, contactsLayout.addChildren([...contactsRoutes, contactProfile]), inboxRoute, numbersRoute, automationsLayout.addChildren([...automationsRoutes]), accountRoute, designRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

@@ -86,6 +86,16 @@ describe("segment counting and keywords", () => {
   });
 });
 
+describe("Telnyx keys", () => {
+  it("a badly pasted public key doesn't stop Quickle from starting; quoted keys still work", () => {
+    const bad = telnyxProvider(testEnv({ TELNYX_PUBLIC_KEY: "not a key" }));
+    expect(bad.webhookKeyValid).toBe(false);
+    expect(bad.verifyWebhook("{}", "c2ln", "1")).toBe(false);
+    const quoted = telnyxProvider(testEnv({ TELNYX_PUBLIC_KEY: ` "${rawPublic}" ` }));
+    expect(quoted.webhookKeyValid).toBe(true);
+  });
+});
+
 describe("numbers", () => {
   it("can't send before a number is added", async () => {
     const c = await api.post("/api/contacts", { firstName: "Early", phone: "202-555-0170" });

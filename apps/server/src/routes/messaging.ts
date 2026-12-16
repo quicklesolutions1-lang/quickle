@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   defaultKeywordReplies,
+  supportContactOf,
   keywordRepliesSchema,
   normalizePhone,
   phoneNumberInputSchema,
@@ -166,7 +167,7 @@ export async function messagingRoutes(app: FastifyInstance) {
       return {
         provider: app.messaging.provider.kind,
         apiKeySet: !!app.ctx.env.TELNYX_API_KEY,
-        webhookKeySet: !!app.ctx.env.TELNYX_PUBLIC_KEY,
+        webhookKeySet: !!app.ctx.env.TELNYX_PUBLIC_KEY && app.messaging.provider.webhookKeyValid !== false,
         webhookUrl: webhookUrl(app.ctx.env),
         numbers: n,
       };
@@ -176,7 +177,14 @@ export async function messagingRoutes(app: FastifyInstance) {
   app.get("/api/messaging/keyword-replies", async (req) =>
     inWorkspace(app, req, async (tx, s) => {
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, s.orgId));
-      return { help: org?.smsHelpReply ?? null, stop: org?.smsStopReply ?? null, start: org?.smsStartReply ?? null, defaults: defaultKeywordReplies(org?.name ?? "") };
+      const supportContact = supportContactOf(org);
+      return {
+        help: org?.smsHelpReply ?? null,
+        stop: org?.smsStopReply ?? null,
+        start: org?.smsStartReply ?? null,
+        defaults: defaultKeywordReplies(org?.name ?? "", supportContact),
+        supportContact,
+      };
     }),
   );
 

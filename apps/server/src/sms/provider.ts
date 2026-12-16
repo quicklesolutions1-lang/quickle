@@ -40,6 +40,8 @@ export interface SmsProvider {
   listNumbers(): Promise<ProviderNumber[]>;
   /** Check a webhook really came from Telnyx. */
   verifyWebhook(rawBody: string, signature: string | undefined, timestamp: string | undefined): boolean;
+  /** False when a webhook public key is set but can't be read (a typo when pasting it). */
+  webhookKeyValid?: boolean;
 }
 
 const TELNYX = "https://api.telnyx.com/v2";
@@ -52,7 +54,7 @@ function isPermanent(status: number, code: string | null) {
 }
 
 export function telnyxProvider(env: Env): SmsProvider {
-  const key = env.TELNYX_API_KEY;
+  const key = env.TELNYX_API_KEY?.trim().replace(/^["']|["']$/g, "");
   async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     if (!key) throw new SendError("Telnyx isn't connected yet: the API key is missing on the server.", "no_api_key", false);
     let res: Response;
@@ -79,13 +81,20 @@ export function telnyxProvider(env: Env): SmsProvider {
   let publicKey: ReturnType<typeof createPublicKey> | null = null;
   if (env.TELNYX_PUBLIC_KEY) {
     // Telnyx shows a base64 raw 32-byte Ed25519 key; wrap it as SPKI DER.
-    const raw = Buffer.from(env.TELNYX_PUBLIC_KEY.trim(), "base64");
-    const der = raw.length === 32 ? Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), raw]) : raw;
-    publicKey = createPublicKey({ key: der, format: "der", type: "spki" });
+    // A badly pasted key must not stop Quickle from starting: incoming
+    // webhooks are refused until it is fixed, and the Numbers page says so.
+    try {
+      const raw = Buffer.from(env.TELNYX_PUBLIC_KEY.trim().replace(/^["']|["']$/g, ""), "base64");
+      const der = raw.length === 32 ? Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), raw]) : raw;
+      publicKey = createPublicKey({ key: der, format: "der", type: "spki" });
+    } catch {
+      console.error("TELNYX_PUBLIC_KEY can't be read. Copy it again from Telnyx (Keys & Credentials > Public Key).");
+    }
   }
 
   return {
     kind: "telnyx",
+    webhookKeyValid: !env.TELNYX_PUBLIC_KEY || publicKey !== null,
     async send(req) {
       const data = (await call(
         "POST",

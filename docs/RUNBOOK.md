@@ -77,6 +77,21 @@ The reason is shown under the message. Common ones: the person opted out
 (Quickle blocks them for good until they text START), an invalid number,
 or carrier filtering before 10DLC registration is approved.
 
+## A campaign isn't sending
+
+Open the campaign. It tells you why:
+
+- **"Waiting for your send schedule"**: today is off, it's outside today's
+  hours, or today's limit is used up. It carries on by itself at the next
+  open time. Change hours in Automations → Send schedule.
+- **Paused, with a reason** (for example the number was removed): fix that,
+  then press Resume.
+- **Everyone skipped**: nobody in the audience has opted in or texted you
+  first. The skipped list on the campaign shows each reason.
+
+Campaigns are sent by the background worker, so they keep going with your
+computer off. Texts go out a few at a time, spread across the day's hours.
+
 ## Restore a backup
 
 Nightly backups are in `/var/backups/quickle` (14 days). To restore one
