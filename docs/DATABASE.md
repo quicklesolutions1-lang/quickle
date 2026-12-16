@@ -115,3 +115,18 @@ job-queue software is needed. Later stages schedule work the same way
   the default (weekdays 9 AM to 6 PM, 200 a day, weekends off).
 - Foreign keys between campaign tables use `(org_id, id)` pairs, so a row can
   never point into another workspace.
+
+## Stage 5 notes
+
+- `workflows` holds the editable draft (`draft` JSON graph) and points at the
+  live `workflow_versions` row (`current_version_id`). Turning on or
+  publishing copies the draft into a new, never-edited version.
+- `workflow_runs` is one contact going through one version: the step it is on
+  (`node_id`), what it waits for (`waiting_for`: delay, reply, send_hours,
+  retry) and when to look again (`wake_at`). The worker picks due runs with
+  `FOR UPDATE SKIP LOCKED`, so a run is never handled twice at once.
+- Duplicate protection: unique `(workflow_id, event_key)`, and at most one
+  `active` run per contact per workflow (partial unique index).
+- `workflow_run_steps` is insert-only: the history shown in the app.
+- `notifications` holds "Notify me" alerts for the bell.
+- All five tables have row-level security (`org_isolation`) like the rest.

@@ -9,6 +9,7 @@ import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { meQuery } from "../lib/query";
 import { Logo } from "./Logo";
+import { NotificationsBell } from "./NotificationsBell";
 
 const ICONS: Record<ModuleKey, typeof Home> = {
   home: Home,
@@ -40,6 +41,7 @@ export function AppShell() {
     <nav aria-label="Main" className="flex h-full flex-col">
       <div className="flex h-14 items-center justify-between px-4">
         <Logo />
+        <NotificationsBell className="hidden lg:block" />
         <button type="button" className="rounded-md p-1.5 hover:bg-hover lg:hidden" aria-label="Close menu" onClick={() => setMobileOpen(false)}>
           <X size={18} />
         </button>
@@ -139,6 +141,7 @@ export function AppShell() {
           <Menu size={20} />
         </button>
         <Logo />
+        <NotificationsBell className="ml-auto" />
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10">

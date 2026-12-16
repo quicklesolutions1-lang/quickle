@@ -34,6 +34,26 @@ At your domain registrar, add a DNS record:
 Quickle will then live at `https://app.yourdomain.com`. DNS changes usually
 take a few minutes, sometimes up to an hour.
 
+### Your public website (for 10DLC)
+
+When the app lives at `app.yourdomain.com`, the same server also serves a
+small public website at `yourdomain.com`: a home page, a contact form with an
+optional text-message opt-in box, a privacy policy and SMS terms. The wording
+comes from **Account → Business** in Quickle. Form entries arrive as contacts
+(source "Website form"); ticking the box records consent with proof and sends a
+confirmation text.
+
+To turn it on, add two more DNS records (and delete any "parking" records your
+registrar added for `@`, `www` or `*`):
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` (blank) | the droplet's IPv4 address |
+| A | `www` | the droplet's IPv4 address |
+
+`www.yourdomain.com` forwards to `yourdomain.com`. The HTTPS certificate is
+fetched automatically once the records work.
+
 ## 3. Run the setup script
 
 1. In DigitalOcean, open the droplet and click **Console** (a terminal in your
@@ -79,12 +99,12 @@ When a new stage is merged into `main`, on the server run:
 /opt/quickle/app/deploy/update.sh
 ```
 
-It backs up the database, downloads the new version, updates the database
-and restarts. It takes a minute or two.
+It backs up the database, downloads the new version, updates the web server
+settings, updates the database and restarts. It takes a minute or two.
 
 ## What runs where
 
-- **Caddy** serves the web app and gets/renews the HTTPS certificate.
+- **Caddy** serves the web app and your public website, and gets/renews the HTTPS certificates.
 - **Quickle** (one Node.js process, `systemctl status quickle`) runs the API,
   sends texts and processes Telnyx webhooks, even when your computer is off.
 - **PostgreSQL** holds all data. Nightly dumps are in `/var/backups/quickle`.

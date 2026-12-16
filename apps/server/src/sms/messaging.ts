@@ -16,6 +16,8 @@ import {
 import { UserError } from "../lib/errors.js";
 import { logContactEvents } from "../lib/contact-events.js";
 import { recordConsent } from "../routes/contacts.js";
+import { wakeReplyWaiters } from "../workflows/engine.js";
+import { startWorkflows } from "../workflows/triggers.js";
 
 type MessageRow = typeof messages.$inferSelect;
 
@@ -192,7 +194,12 @@ export async function processWebhook(db: Database, event: typeof webhookEvents.$
 
       // Carrier-required keywords.
       const keyword = detectKeyword(text);
-      if (!keyword) return;
+      // Any reply ends a "wait for a reply" step (STOP included: the run then won't text them).
+      await wakeReplyWaiters(tx, contact!.id, occurredAt > new Date() ? occurredAt : new Date());
+      if (!keyword) {
+        await startWorkflows(tx, number.orgId, { kind: "message_received", contactIds: [contact!.id], data: { text }, key: `msg:${payload.id}`, detail: `They texted: "${text.slice(0, 60)}"` });
+        return;
+      }
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, number.orgId));
       const defaults = defaultKeywordReplies(org?.name ?? "Us", supportContactOf(org));
       const proof = `Texted "${text.trim().slice(0, 40)}" to ${to} on ${occurredAt.toISOString()}`;

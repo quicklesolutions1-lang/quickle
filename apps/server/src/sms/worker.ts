@@ -4,6 +4,7 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Env } from "../env.js";
 import { processWebhook, RetryLater } from "./messaging.js";
 import { runCampaigns } from "./campaigns.js";
+import { runWorkflows } from "../workflows/engine.js";
 import { SendError, type SmsProvider } from "./provider.js";
 
 const MAX_SEND_ATTEMPTS = 5;
@@ -137,6 +138,8 @@ export function createMessaging(db: Database, env: Env, provider: SmsProvider, l
           lastCampaignPass = Date.now();
           await runCampaigns(db, new Date(), log);
         }
+        // Workflow steps whose time has come (waits ending, new runs). Tests drive this by hand.
+        if (env.WORKER === "on") await runWorkflows(db, new Date(), log);
         await sendDue();
       } catch (error) {
         log.error({ err: error }, "messaging worker error");

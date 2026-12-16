@@ -54,9 +54,18 @@ only (decision D12); anything else needs approval first.
 - [x] Default HELP reply includes your support contact (10DLC)
 - [ ] Test send to your own phone and duplicate a campaign (small follow-ups, not in this stage)
 
+## Website for 10DLC (added 16 Dec 2026)
+- [x] Public site at your root domain: home, contact form, privacy policy, SMS terms (wording from Account → Business)
+- [x] Optional, unticked SMS opt-in box; consent saved with wording, time, IP and browser; confirmation text sent
+- [x] Form entries become contacts (source "Website form"), messages saved as notes; spam honeypot and rate limit
+
 ## Stage 5: Workflows
-- [ ] Engine: triggers, steps, waits, wait-for-reply, retries, versions, run history
-- [ ] Visual drag-and-drop builder
+- [x] Triggers: contact created, contact updated, tag added, pipeline stage changed, text received
+- [x] Steps: send a text (consent-gated, send hours), wait, wait for a reply, if/else, add/remove tag, update field, move stage, create task, notify me, end
+- [x] Engine: state saved in the database (survives restarts), retries with limits, duplicate-event protection, one run per contact at a time, no trigger loops
+- [x] Versions: contacts stay on the version they started; restore an old version into the draft
+- [x] Turn on (checked first), pause, resume, stop runs, add a contact by hand, delete
+- [x] Visual drag-and-drop builder; run history with each step and error details; notification bell
 
 ## Stage 6: Reports and logs
 - [ ] Sent, delivered, failed, received, reply, opt-out and cost metrics with written formulas

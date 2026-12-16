@@ -15,6 +15,7 @@
     "@quickle/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
+    "@xyflow/react": "^12.12.1",
     "lucide-react": "^1.87.0",
     "papaparse": "^5.7.1",
     "qrcode.react": "^4.2.0",

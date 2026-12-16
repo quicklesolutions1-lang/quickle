@@ -28,6 +28,8 @@ import { CampaignsPage } from "./pages/automations/CampaignsPage";
 import { CampaignEditorPage } from "./pages/automations/CampaignEditorPage";
 import { CampaignDetailPage } from "./pages/automations/CampaignDetailPage";
 import { SendSchedulePage } from "./pages/automations/SendSchedulePage";
+import { WorkflowsPage } from "./pages/automations/WorkflowsPage";
+import { WorkflowBuilderPage } from "./pages/automations/WorkflowBuilderPage";
 import { ErrorState } from "./ui";
 
 const rootRoute = createRootRoute({
@@ -148,6 +150,8 @@ const automationsRoutes = [
   createRoute({ getParentRoute: () => automationsLayout, path: "/campaigns/new", component: CampaignEditorPage }),
   createRoute({ getParentRoute: () => automationsLayout, path: "/campaigns/$campaignId", component: CampaignDetailPage }),
   createRoute({ getParentRoute: () => automationsLayout, path: "/campaigns/$campaignId/edit", component: CampaignEditorPage }),
+  createRoute({ getParentRoute: () => automationsLayout, path: "/workflows", component: WorkflowsPage }),
+  createRoute({ getParentRoute: () => automationsLayout, path: "/workflows/$workflowId", component: WorkflowBuilderPage }),
 ] as const;
 
 const designRoute = createRoute({ getParentRoute: () => appLayout, path: "/design-system", component: DesignSystemPage });

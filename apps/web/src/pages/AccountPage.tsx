@@ -466,6 +466,7 @@ function BusinessSection({ me }: { me: Me }) {
     businessPhone: w.businessPhone ?? "",
     businessEmail: w.businessEmail ?? "",
     businessAddress: w.businessAddress ?? "",
+    businessDescription: w.businessDescription ?? "",
   });
   const [status, setStatus] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -518,6 +519,12 @@ function BusinessSection({ me }: { me: Me }) {
           </div>
           <Field label="Business email">{(p) => <Input {...p} type="email" value={form.businessEmail} onChange={set("businessEmail")} />}</Field>
           <Field label="Business address">{(p) => <Textarea {...p} rows={3} value={form.businessAddress} onChange={set("businessAddress")} />}</Field>
+          <Field
+            label="What your business does"
+            hint="One or two sentences for your public website, for example: We help roofing companies in New Jersey get more jobs with Google ads and follow-up texts."
+          >
+            {(p) => <Textarea {...p} rows={3} maxLength={600} value={form.businessDescription} onChange={set("businessDescription")} />}
+          </Field>
           <div>
             <Button type="submit" loading={busy}>
               Save business details

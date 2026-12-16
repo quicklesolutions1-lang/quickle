@@ -160,6 +160,8 @@ export const organizations = pgTable("organizations", {
   businessPhone: text("business_phone"),
   businessEmail: text("business_email"),
   businessAddress: text("business_address"),
+  /** A sentence or two about what the business does, shown on the public website. */
+  businessDescription: text("business_description"),
   /** Automatic replies to HELP, STOP and START texts. Empty = Quickle's default wording. */
   smsHelpReply: text("sms_help_reply"),
   smsStopReply: text("sms_stop_reply"),
@@ -772,6 +774,131 @@ export const campaignRecipients = pgTable(
     sameOrg("campaign_recipients_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
     sameOrg("campaign_recipients_message_fk", [t.messageId, t.orgId], [messages.id, messages.orgId]).onDelete("set null"),
   ],
+);
+
+/* ------------------------------------------------------------------ */
+/* Stage 5: workflows                                                  */
+/* ------------------------------------------------------------------ */
+
+export const WORKFLOW_STATUSES = ["draft", "active", "paused"] as const;
+
+/** A workflow: the draft you edit, and the published version that runs. */
+export const workflows = pgTable(
+  "workflows",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    status: text("status", { enum: WORKFLOW_STATUSES }).notNull().default("draft"),
+    /** The graph being edited. Runs use a published version, never the draft. */
+    draft: jsonb("draft").$type<Record<string, unknown>>().notNull(),
+    /** Copied from the published version, so new events find matching workflows quickly. */
+    triggerKind: text("trigger_kind"),
+    currentVersionId: uuid("current_version_id"),
+    createdByUserId: uuid("created_by_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("workflows_id_org_uq").on(t.id, t.orgId),
+    index("workflows_org_trigger_idx").on(t.orgId, t.status, t.triggerKind),
+  ],
+);
+
+/** Every published graph, kept so running contacts finish on the version they started. */
+export const workflowVersions = pgTable(
+  "workflow_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    workflowId: uuid("workflow_id").notNull(),
+    version: integer("version").notNull(),
+    graph: jsonb("graph").$type<Record<string, unknown>>().notNull(),
+    publishedByUserId: uuid("published_by_user_id").references(() => authUsers.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("workflow_versions_id_org_uq").on(t.id, t.orgId),
+    uniqueIndex("workflow_versions_workflow_version_uq").on(t.workflowId, t.version),
+    sameOrg("workflow_versions_workflow_fk", [t.workflowId, t.orgId], [workflows.id, workflows.orgId]).onDelete("cascade"),
+  ],
+);
+
+export const RUN_STATUSES = ["active", "completed", "failed", "cancelled"] as const;
+export const WAITING_FOR = ["delay", "reply", "send_hours", "retry"] as const;
+
+/** One contact going through one workflow version. State lives here, so waits survive restarts. */
+export const workflowRuns = pgTable(
+  "workflow_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    workflowId: uuid("workflow_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    contactId: uuid("contact_id").notNull(),
+    status: text("status", { enum: RUN_STATUSES }).notNull().default("active"),
+    /** The step to run next (or the one being waited on). Null = finished. */
+    nodeId: text("node_id"),
+    waitingFor: text("waiting_for", { enum: WAITING_FOR }),
+    /** When the worker should look at this run again. */
+    wakeAt: timestamp("wake_at", { withTimezone: true }),
+    /** For wait-for-reply: when waiting started and when it gives up. */
+    waitStartedAt: timestamp("wait_started_at", { withTimezone: true }),
+    waitUntil: timestamp("wait_until", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    /** What started it, so the same event can't start it twice. */
+    eventKey: text("event_key").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("workflow_runs_id_org_uq").on(t.id, t.orgId),
+    uniqueIndex("workflow_runs_event_uq").on(t.workflowId, t.eventKey),
+    // A contact is in a workflow at most once at a time.
+    uniqueIndex("workflow_runs_one_active_uq").on(t.workflowId, t.contactId).where(sql`${t.status} = 'active'`),
+    index("workflow_runs_due_idx").on(t.wakeAt).where(sql`${t.status} = 'active'`),
+    index("workflow_runs_list_idx").on(t.workflowId, t.startedAt.desc()),
+    index("workflow_runs_contact_idx").on(t.orgId, t.contactId, t.status),
+    sameOrg("workflow_runs_workflow_fk", [t.workflowId, t.orgId], [workflows.id, workflows.orgId]).onDelete("cascade"),
+    sameOrg("workflow_runs_version_fk", [t.versionId, t.orgId], [workflowVersions.id, workflowVersions.orgId]).onDelete("cascade"),
+    sameOrg("workflow_runs_contact_fk", [t.contactId, t.orgId], [contacts.id, contacts.orgId]).onDelete("cascade"),
+  ],
+);
+
+/** What each run did, step by step (the execution history). Insert-only. */
+export const workflowRunSteps = pgTable(
+  "workflow_run_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    runId: uuid("run_id").notNull(),
+    nodeId: text("node_id").notNull(),
+    nodeType: text("node_type").notNull(),
+    outcome: text("outcome", { enum: ["done", "skipped", "waiting", "failed"] }).notNull(),
+    detail: text("detail"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("workflow_run_steps_run_idx").on(t.runId, t.createdAt),
+    sameOrg("workflow_run_steps_run_fk", [t.runId, t.orgId], [workflowRuns.id, workflowRuns.orgId]).onDelete("cascade"),
+  ],
+);
+
+/** In-app notices (from "Notify me" steps). */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: orgId(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    link: text("link"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_org_created_idx").on(t.orgId, t.createdAt.desc())],
 );
 
 export const authSchema = {

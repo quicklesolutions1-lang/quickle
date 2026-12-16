@@ -6,21 +6,53 @@ small server, sends texts through **Telnyx**, and keeps every client's data
 separated from day one.
 
 It is built in stages. Each stage is finished, tested and approved before the
-next one starts. **This repository is at Stage 4: Campaigns and safe bulk texting.**
+next one starts. **This repository is at Stage 5: Workflows.**
 
 | Stage | What | Status |
 |---|---|---|
 | 1 | Foundation: design system, app shell, database, secure login | Done |
 | 2 | Contacts and CRM | Done |
 | 3 | Server, domain, Inbox and two-way SMS | Done (live) |
-| 4 | Campaigns and the weekly sending schedule | **Built, in review** |
-| 5 | Workflow engine and visual builder | Next |
-| 6 | Reports and logs | |
+| 4 | Campaigns and the weekly sending schedule | Done (live) |
+| 5 | Workflow engine and visual builder | **Built, in review** |
+| 6 | Reports and logs | Next |
 | 7 | Numbers and 10DLC registration | |
 | 8 | Home dashboard | |
 | 9 | Production launch | |
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the full feature checklist.
+
+## What Stage 5 includes
+
+- **Workflows** (Automations → Workflows): automatic follow-ups built on a
+  visual canvas. Each workflow starts with one trigger, then steps connected
+  top to bottom. Use the **+** under a step to add the next one, drag between
+  dots to reconnect, and click a step to change it.
+- **Triggers:** contact created (optionally also from CSV imports), contact
+  updated (any field or one field), tag added, pipeline stage changed, text
+  received (optionally containing a word). STOP, START and HELP never start
+  a workflow.
+- **Steps:** send a text, wait, wait for a reply (Replied / No reply paths),
+  if/else (tags, stage, consent, texted you, any field), add or remove a tag,
+  update a field, move to a pipeline stage, create a task, notify me (bell at
+  the top of Quickle), end.
+- **Safe texting:** a workflow text only goes to contacts who can get texts
+  (same consent rule as campaigns) and only inside your send-schedule hours;
+  outside them it waits until the window opens. Anyone else is skipped, and
+  the history says why.
+- **Reliable:** every contact's place in a workflow is saved in the database,
+  so waits survive restarts and updates. A failed step is tried 3 times (again
+  after 1 and 5 minutes), then the run stops with a clear reason. The same event never starts
+  a workflow twice, and a contact is in a workflow at most once at a time.
+  Changes made by a workflow never start other workflows (no loops).
+- **Draft, turn on, pause, resume:** a workflow is checked before it can be
+  turned on ("Before it can run" lists anything missing). Publishing saves a
+  new version; contacts already in it finish on the version they started on.
+  Older versions can be restored into the draft. Pause holds everyone where
+  they are; resume picks up from there.
+- **History:** everyone who went through a workflow, filterable by in
+  progress, finished, failed and stopped, with each step, when it happened
+  and any error. Stop one contact, stop everyone, or add a contact by hand.
 
 ## What Stage 4 includes
 

@@ -16,6 +16,7 @@ export function toWorkspace(org: typeof organizations.$inferSelect): Workspace {
     businessPhone: org.businessPhone,
     businessEmail: org.businessEmail,
     businessAddress: org.businessAddress,
+    businessDescription: org.businessDescription,
   };
 }
 

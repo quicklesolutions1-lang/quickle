@@ -1,5 +1,5 @@
 /** The latest stage that has been built. */
-export const CURRENT_STAGE = 4;
+export const CURRENT_STAGE = 5;
 
 /** The eight Quickle modules, in sidebar order, and the stage each is built in. */
 export const MODULES = [
