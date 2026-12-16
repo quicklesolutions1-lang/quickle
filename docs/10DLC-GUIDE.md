@@ -37,10 +37,16 @@ Enter these in Quickle under **Account → Business** so they're in one place:
 - EIN (tax ID). Without an EIN you'd register as a *Sole Proprietor*, which
   is limited to one number and low volume.
 - Business address, phone, email and website (must be live and about your
-  business).
+  business), plus a sentence on what your business does for the website.
 - Business type (LLC, corporation...) and industry.
 
 ## Step 2: put these on your website (before submitting)
+
+**Done by Quickle:** your server publishes these pages at your root domain
+(see DEPLOY.md, "Your public website"): `/privacy`, `/terms` and the opt-in
+form at `/contact`, using the details in Account → Business. Check that the
+legal name, email and phone there are right, and fill in "What your business
+does". The rules below are what those pages follow.
 
 1. **Privacy policy** for *your* business (not a generic one) that includes:
    - "Information will not be sold or shared with third parties for

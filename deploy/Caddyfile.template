@@ -27,3 +27,37 @@
 		}
 	}
 }
+
+# SITE START
+# Your public business website (home, contact form, privacy policy, SMS terms),
+# served by the Quickle server from the details in Account > Business.
+{$QUICKLE_SITE_DOMAIN}, www.{$QUICKLE_SITE_DOMAIN} {
+	encode zstd gzip
+
+	@www host www.{$QUICKLE_SITE_DOMAIN}
+	handle @www {
+		redir https://{$QUICKLE_SITE_DOMAIN}{uri} permanent
+	}
+
+	# Only these pages exist; nothing else of the app is reachable here.
+	@page path / /contact /privacy /terms /style.css
+	handle @page {
+		rewrite * /site{path}
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Content-Type-Options nosniff
+
+	log {
+		output file /var/log/caddy/site.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+# SITE END

@@ -54,6 +54,11 @@ only (decision D12); anything else needs approval first.
 - [x] Default HELP reply includes your support contact (10DLC)
 - [ ] Test send to your own phone and duplicate a campaign (small follow-ups, not in this stage)
 
+## Website for 10DLC (added 16 Dec 2026)
+- [x] Public site at your root domain: home, contact form, privacy policy, SMS terms (wording from Account → Business)
+- [x] Optional, unticked SMS opt-in box; consent saved with wording, time, IP and browser; confirmation text sent
+- [x] Form entries become contacts (source "Website form"), messages saved as notes; spam honeypot and rate limit
+
 ## Stage 5: Workflows
 - [ ] Engine: triggers, steps, waits, wait-for-reply, retries, versions, run history
 - [ ] Visual drag-and-drop builder

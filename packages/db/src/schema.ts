@@ -160,6 +160,8 @@ export const organizations = pgTable("organizations", {
   businessPhone: text("business_phone"),
   businessEmail: text("business_email"),
   businessAddress: text("business_address"),
+  /** A sentence or two about what the business does, shown on the public website. */
+  businessDescription: text("business_description"),
   /** Automatic replies to HELP, STOP and START texts. Empty = Quickle's default wording. */
   smsHelpReply: text("sms_help_reply"),
   smsStopReply: text("sms_stop_reply"),

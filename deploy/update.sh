@@ -2,16 +2,23 @@
 # Deploy the latest version of Quickle from GitHub (main branch).
 # Run on the server:  sudo /opt/quickle/app/deploy/update.sh
 set -euo pipefail
-cd /opt/quickle/app
-echo "==> Backing up the database first"
-/opt/quickle/app/deploy/backup.sh
-echo "==> Getting the latest code"
-sudo -u quickle git fetch --quiet origin main
-sudo -u quickle git reset --quiet --hard origin/main
+APP=/opt/quickle/app
+cd $APP
+if [[ -z ${QUICKLE_UPDATE_FRESH:-} ]]; then
+  echo "==> Backing up the database first"
+  $APP/deploy/backup.sh
+  echo "==> Getting the latest code"
+  sudo -u quickle git fetch --quiet origin main
+  sudo -u quickle git reset --quiet --hard origin/main
+  # Finish with the newest copy of this script (the one just downloaded).
+  QUICKLE_UPDATE_FRESH=1 exec bash $APP/deploy/update.sh
+fi
 echo "==> Installing packages"
 sudo -u quickle -H bash -c 'cd /opt/quickle/app && pnpm install --frozen-lockfile --prod=false'
 echo "==> Building the web app"
 sudo -u quickle -H bash -c 'cd /opt/quickle/app && pnpm --filter @quickle/web build'
+echo "==> Checking the web server settings"
+bash $APP/deploy/render-caddy.sh
 echo "==> Restarting (database updates run automatically on start)"
 systemctl restart quickle
 # Starting takes a little while on the small server, so wait up to a minute.

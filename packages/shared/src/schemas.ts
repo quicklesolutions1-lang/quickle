@@ -58,6 +58,7 @@ export const updateWorkspaceSchema = z.object({
     .nullable()
     .optional(),
   businessAddress: optionalText(400),
+  businessDescription: optionalText(600),
 });
 export type UpdateWorkspaceInput = z.input<typeof updateWorkspaceSchema>;
 
@@ -77,6 +78,7 @@ export interface Workspace {
   businessPhone: string | null;
   businessEmail: string | null;
   businessAddress: string | null;
+  businessDescription: string | null;
 }
 
 export interface Me {
@@ -117,6 +119,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   "contacts.merged": "Duplicate contacts merged",
   "contact.created": "Contact created",
   "contact.updated": "Contact updated",
+  "contact.form_submitted": "Sent the website form",
   "contact.deleted": "Contact deleted",
   "contact.restored": "Contact restored",
   "contact.note_added": "Note added to a contact",

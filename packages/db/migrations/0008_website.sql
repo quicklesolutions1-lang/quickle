@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "business_description" text;
