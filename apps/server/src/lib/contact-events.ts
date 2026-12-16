@@ -1,9 +1,12 @@
 import { inArray, sql } from "drizzle-orm";
 import { activityLogs, contacts, type OrgTx } from "@quickle/db";
+import { eventFromAction, startWorkflows } from "../workflows/triggers.js";
 
 /**
  * Record an event on one or more contacts' timelines (stored in the activity
- * log) and bump their "last activity" time.
+ * log), bump their "last activity" time, and start any workflows it triggers.
+ * Changes made by a workflow pass `triggers: false`, so workflows never set
+ * each other off in a loop.
  */
 export async function logContactEvents(
   tx: OrgTx,
@@ -12,7 +15,7 @@ export async function logContactEvents(
   contactIds: string[],
   action: string,
   details: Record<string, unknown> = {},
-  options: { touch?: boolean } = {},
+  options: { touch?: boolean; triggers?: boolean } = {},
 ) {
   if (contactIds.length === 0) return;
   for (let i = 0; i < contactIds.length; i += 2000) {
@@ -23,5 +26,9 @@ export async function logContactEvents(
     if (options.touch !== false) {
       await tx.update(contacts).set({ lastActivityAt: sql`now()` }).where(inArray(contacts.id, chunk));
     }
+  }
+  if (options.triggers !== false) {
+    const event = eventFromAction(action, contactIds, details);
+    if (event) await startWorkflows(tx, orgId, event);
   }
 }

@@ -124,8 +124,11 @@ export async function contactRoutes(app: FastifyInstance) {
       }
       if (!row) throw new Error("insert failed");
       if (customFields) await writeCustomValues(tx, s.orgId, row.id, customFields);
-      if (tagIds?.length) await addTags(tx, s.orgId, [row.id], tagIds);
       await logContactEvents(tx, s.orgId, s.userId, [row.id], "contact.created");
+      if (tagIds?.length) {
+        await addTags(tx, s.orgId, [row.id], tagIds);
+        await logContactEvents(tx, s.orgId, s.userId, [row.id], "contact.tagged", { tagIds }, { touch: false });
+      }
       reply.code(201);
       return loadDetail(tx, row.id, s.userId);
     }),
@@ -234,7 +237,7 @@ export async function contactRoutes(app: FastifyInstance) {
                 set: { stageId: stage.id, updatedAt: sql`now()` },
               });
           }
-          await logContactEvents(tx, s.orgId, s.userId, ids, "contact.stage_changed", { stage: stage.name });
+          await logContactEvents(tx, s.orgId, s.userId, ids, "contact.stage_changed", { stage: stage.name, stageId: stage.id, pipelineId: stage.pipelineId });
           break;
         }
         case "record_consent":

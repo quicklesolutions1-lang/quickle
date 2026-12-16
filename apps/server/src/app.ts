@@ -18,6 +18,7 @@ import { workspaceRoutes } from "./routes/workspace.js";
 import { inboxRoutes } from "./routes/inbox.js";
 import { messagingRoutes } from "./routes/messaging.js";
 import { siteRoutes } from "./routes/site.js";
+import { workflowRoutes } from "./routes/workflows.js";
 import { campaignRoutes } from "./routes/campaigns.js";
 import { createProvider, type SmsProvider } from "./sms/provider.js";
 import { createMessaging, type Messaging } from "./sms/worker.js";
@@ -221,6 +222,7 @@ export async function buildApp({ db, env, provider }: { db: Database; env: Env; 
   await app.register(inboxRoutes);
   await app.register(messagingRoutes);
   await app.register(campaignRoutes);
+  await app.register(workflowRoutes);
   await app.register(siteRoutes);
 
   return app;

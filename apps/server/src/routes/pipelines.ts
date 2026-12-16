@@ -150,7 +150,7 @@ export async function pipelineRoutes(app: FastifyInstance) {
         for (const [i, e] of entries.entries()) {
           await tx.update(contactPipelineEntries).set({ stageId: target.id, position: start + i }).where(eq(contactPipelineEntries.id, e.id));
         }
-        await logContactEvents(tx, s.orgId, s.userId, entries.map((e) => e.contactId), "contact.stage_changed", { stage: target.name, from: stage.name });
+        await logContactEvents(tx, s.orgId, s.userId, entries.map((e) => e.contactId), "contact.stage_changed", { stage: target.name, from: stage.name, stageId: target.id, pipelineId: target.pipelineId });
       }
       await tx.delete(pipelineStages).where(eq(pipelineStages.id, stage.id));
       return { ok: true };
@@ -205,7 +205,7 @@ export async function pipelineRoutes(app: FastifyInstance) {
         .values({ orgId: s.orgId, contactId, pipelineId: stage.pipelineId, stageId: stage.id, position })
         .onConflictDoUpdate({ target: [contactPipelineEntries.contactId, contactPipelineEntries.pipelineId], set: { stageId: stage.id, position, updatedAt: sql`now()` } })
         .returning();
-      await logContactEvents(tx, s.orgId, s.userId, [contactId], "contact.stage_changed", { stage: stage.name });
+      await logContactEvents(tx, s.orgId, s.userId, [contactId], "contact.stage_changed", { stage: stage.name, stageId: stage.id, pipelineId: stage.pipelineId });
       reply.code(201);
       return { id: entry!.id };
     }),
@@ -229,7 +229,7 @@ export async function pipelineRoutes(app: FastifyInstance) {
       if (changedStage) {
         await setPositions(tx, await columnIds(tx, entry.stageId));
         const [from] = await tx.select({ name: pipelineStages.name }).from(pipelineStages).where(eq(pipelineStages.id, entry.stageId));
-        await logContactEvents(tx, s.orgId, s.userId, [entry.contactId], "contact.stage_changed", { stage: stage.name, from: from?.name });
+        await logContactEvents(tx, s.orgId, s.userId, [entry.contactId], "contact.stage_changed", { stage: stage.name, from: from?.name, stageId: stage.id, pipelineId: stage.pipelineId });
       }
       return { ok: true };
     }),
