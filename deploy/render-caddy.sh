@@ -20,8 +20,12 @@ fi
 if cmp -s "$tmp" /etc/caddy/Caddyfile; then
   exit 0
 fi
+# Caddy runs as the "caddy" user and must be able to write its log files.
+# (Validating as root can create a log file owned by root, so fix ownership
+# after validating too.)
+mkdir -p /var/log/caddy
 caddy validate --config "$tmp" --adapter caddyfile >/dev/null
+chown -R caddy:caddy /var/log/caddy
 install -m 644 "$tmp" /etc/caddy/Caddyfile
-mkdir -p /var/log/caddy && chown caddy:caddy /var/log/caddy
 systemctl reload caddy
 echo "==> Web server settings updated"

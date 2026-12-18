@@ -126,7 +126,7 @@ say "Installing Quickle"
 cp $APP/deploy/quickle.service /etc/systemd/system/quickle.service
 systemctl daemon-reload
 systemctl enable quickle
-mkdir -p /var/log/caddy && chown caddy:caddy /var/log/caddy
+mkdir -p /var/log/caddy && chown -R caddy:caddy /var/log/caddy
 cat > /etc/cron.d/quickle-backup <<CRON
 # Nightly database backup at 3:15 AM (server time, UTC)
 15 3 * * * root $APP/deploy/backup.sh
